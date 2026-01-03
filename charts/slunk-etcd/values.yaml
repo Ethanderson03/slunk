@@ -1,0 +1,124 @@
+# Slunk etcd Chart Values
+
+# etcd configuration
+etcd:
+  # Container image
+  image:
+    repository: quay.io/coreos/etcd
+    tag: "v3.5.11"
+    pullPolicy: IfNotPresent
+
+  # Number of replicas (should be odd: 1, 3, 5)
+  replicas: 3
+
+  # Persistence
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+    annotations: {}
+
+  # Resource requests/limits
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+  # etcd configuration
+  config:
+    # Auto compaction
+    autoCompactionMode: periodic
+    autoCompactionRetention: "1h"
+    # Quota
+    quotaBackendBytes: 8589934592  # 8GB
+    # Snapshot
+    snapshotCount: 10000
+
+  # Authentication
+  auth:
+    enabled: false
+    rootPassword: ""
+    existingSecret: ""
+
+  # TLS
+  tls:
+    enabled: false
+    existingSecret: ""
+    certFilename: "tls.crt"
+    keyFilename: "tls.key"
+    caFilename: "ca.crt"
+
+  # Extra environment variables
+  extraEnvVars: []
+
+  # Extra arguments
+  extraArgs: []
+
+# Service configuration
+service:
+  type: ClusterIP
+  clientPort: 2379
+  peerPort: 2380
+  annotations: {}
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Pod annotations
+podAnnotations: {}
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: slunk-etcd
+          topologyKey: kubernetes.io/hostname
+
+# Pod security context
+podSecurityContext:
+  fsGroup: 1001
+
+# Container security context
+securityContext:
+  runAsUser: 1001
+  runAsNonRoot: true
+
+# Backup configuration
+backup:
+  enabled: false
+  schedule: "0 */6 * * *"
+  retention: 7
+  s3:
+    enabled: false
+    bucket: ""
+    endpoint: ""
+
+# Defrag configuration
+defrag:
+  enabled: true
+  schedule: "0 3 * * 0"
+
+# Metrics
+metrics:
+  enabled: false
+  serviceMonitor:
+    enabled: false
+    interval: 30s

@@ -1,0 +1,124 @@
+# Slunk Umbrella Chart Values
+# This chart deploys a complete Slurm-on-Kubernetes cluster
+
+# Global settings
+global:
+  # Cluster name
+  clusterName: "slunk"
+
+  # Image registry
+  imageRegistry: ""
+
+  # Image pull secrets
+  imagePullSecrets: []
+
+  # Storage class
+  storageClass: ""
+
+# Component enablement
+auth:
+  enabled: true
+database:
+  enabled: true
+etcd:
+  enabled: true
+controller:
+  enabled: true
+compute:
+  enabled: true
+networking:
+  enabled: true
+storage:
+  enabled: false  # Requires Lustre setup
+monitoring:
+  enabled: true
+
+# Authentication (slunk-auth)
+slunk-auth:
+  munge:
+    enabled: true
+    key:
+      generate: true  # Set to false and provide existingSecret in production
+  jwt:
+    enabled: true
+    key:
+      generate: true
+
+# Database (slunk-database)
+slunk-database:
+  mariadb:
+    auth:
+      rootPassword: ""  # Will be auto-generated if empty
+      password: ""      # Will be auto-generated if empty
+    primary:
+      persistence:
+        size: 50Gi
+
+# etcd (slunk-etcd)
+slunk-etcd:
+  etcd:
+    replicas: 3
+    persistence:
+      size: 10Gi
+
+# Controller (slunk-controller)
+slunk-controller:
+  cluster:
+    name: "slunk"
+  slurmctld:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 1000m
+        memory: 2Gi
+      limits:
+        cpu: 4000m
+        memory: 8Gi
+    persistence:
+      size: 10Gi
+  slurmdbd:
+    replicas: 1
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+  slurmrestd:
+    enabled: true
+
+# Compute (slunk-compute)
+slunk-compute:
+  gpu:
+    enabled: true
+    nodeSelector:
+      nvidia.com/gpu.present: "true"
+    expectedCount: 8
+  cluster:
+    slurmctldHost: ""  # Auto-configured if empty
+
+# Networking (slunk-networking)
+slunk-networking:
+  infiniband:
+    enabled: true
+  multus:
+    enabled: true
+  nccl:
+    enabled: true
+
+# Storage (slunk-storage)
+slunk-storage:
+  lustre:
+    enabled: false
+    mgs:
+      address: ""
+    filesystems: []
+
+# Monitoring (slunk-monitoring)
+slunk-monitoring:
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+  slurmExporter:
+    enabled: true
+  dcgm:
+    enabled: true

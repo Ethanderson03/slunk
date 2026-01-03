@@ -1,0 +1,31 @@
+{{- if .Values.storageClasses.nvmeScratch.enabled }}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: {{ .Values.storageClasses.nvmeScratch.name }}
+  labels:
+    {{- include "slunk-storage.labels" . | nindent 4 }}
+provisioner: {{ .Values.storageClasses.nvmeScratch.provisioner }}
+volumeBindingMode: {{ .Values.storageClasses.nvmeScratch.volumeBindingMode }}
+reclaimPolicy: {{ .Values.storageClasses.nvmeScratch.reclaimPolicy }}
+{{- end }}
+---
+{{- if and .Values.lustre.enabled .Values.lustre.filesystems }}
+{{- range .Values.lustre.filesystems }}
+{{- if .storageClass.create }}
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: lustre-{{ .name }}
+  labels:
+    {{- include "slunk-storage.labels" $ | nindent 4 }}
+provisioner: lustre.csi.ddn.com
+reclaimPolicy: {{ .storageClass.reclaimPolicy }}
+volumeBindingMode: Immediate
+parameters:
+  mgs: "{{ $.Values.lustre.mgs.address }}@tcp"
+  fs: {{ .fsname | quote }}
+---
+{{- end }}
+{{- end }}
+{{- end }}

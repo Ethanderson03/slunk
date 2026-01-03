@@ -1,0 +1,61 @@
+#
+# gres.conf - Slunk Generic Resource Configuration
+# GPU and other accelerator configuration
+#
+
+#
+# AUTO-DETECTION
+# Use NVML for automatic GPU detection (recommended)
+#
+AutoDetect=nvml
+
+#
+# GPU TYPE MAPPINGS
+# Maps GPU model names to standardized types
+#
+# H100 variants
+# Name=gpu Type=h100_80gb File=/dev/nvidia[0-7]
+# Name=gpu Type=h100_sxm File=/dev/nvidia[0-7]
+# Name=gpu Type=h100_pcie File=/dev/nvidia[0-7]
+# Name=gpu Type=h100_nvl File=/dev/nvidia[0-7]
+
+# B200 variants (Blackwell)
+# Name=gpu Type=b200 File=/dev/nvidia[0-7]
+# Name=gpu Type=b200_sxm File=/dev/nvidia[0-7]
+# Name=gpu Type=b200_nvl File=/dev/nvidia[0-7]
+
+#
+# EXPLICIT NODE CONFIGURATION
+# Uncomment and modify if AutoDetect doesn't work correctly
+#
+${GPU_NODE_CONFIG:-# GPU nodes will be auto-detected}
+
+#
+# MIG CONFIGURATION
+# For H100/B200 Multi-Instance GPU
+#
+# Example MIG configuration:
+# NodeName=gpu-node-0 Name=gpu Type=h100_1g.10gb Count=7
+# NodeName=gpu-node-0 Name=gpu Type=h100_2g.20gb Count=3
+# NodeName=gpu-node-0 Name=gpu Type=h100_3g.40gb Count=2
+# NodeName=gpu-node-0 Name=gpu Type=h100_7g.80gb Count=1
+
+#
+# ADDITIONAL RESOURCES
+# Define other GRES types here
+#
+
+# NVME storage as GRES
+# Name=nvme File=/dev/nvme[0-3]n1
+
+# FPGA resources
+# Name=fpga File=/dev/fpga[0-1]
+
+# Network bandwidth allocation
+# Name=bandwidth Count=100
+
+#
+# SHARED RESOURCES
+# For resources that can be shared between jobs
+#
+# Name=shard Count=8 Flags=CountOnly

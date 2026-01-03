@@ -1,0 +1,92 @@
+# Example: NCCL AllReduce Benchmark
+# Tests GPU-to-GPU communication performance
+
+apiVersion: slunk.io/v1alpha1
+kind: SlurmJob
+metadata:
+  name: nccl-test
+  namespace: slunk
+spec:
+  clusterRef:
+    name: slunk
+
+  name: "nccl-allreduce-test"
+  partition: "gpu"
+  nodes: 2
+  gpusPerNode: 8
+  time: "00:30:00"
+  exclusiveNodes: true
+
+  env:
+    - name: NCCL_DEBUG
+      value: "INFO"
+    - name: NCCL_DEBUG_SUBSYS
+      value: "INIT,NET"
+
+  script: |
+    #!/bin/bash
+    #SBATCH --job-name=nccl-allreduce-test
+
+    # Load NCCL configuration
+    source /etc/slurm/nccl.conf
+
+    echo "=== NCCL AllReduce Benchmark ==="
+    echo "Nodes: ${SLURM_JOB_NODELIST}"
+    echo "GPUs: $((SLURM_NNODES * SLURM_GPUS_PER_NODE))"
+
+    # Check GPU topology
+    echo ""
+    echo "=== GPU Topology ==="
+    nvidia-smi topo -m
+
+    # Check NVLink
+    echo ""
+    echo "=== NVLink Status ==="
+    nvidia-smi nvlink -s
+
+    # Check InfiniBand
+    echo ""
+    echo "=== InfiniBand Status ==="
+    ibstat 2>/dev/null || echo "No InfiniBand devices"
+
+    # Run NCCL tests
+    echo ""
+    echo "=== NCCL AllReduce Test ==="
+
+    # AllReduce test with different message sizes
+    srun --ntasks-per-node=8 \
+         /usr/local/bin/all_reduce_perf \
+           -b 8 \
+           -e 8G \
+           -f 2 \
+           -g 1 \
+           -c 1 \
+           -n 100 \
+           -w 50
+
+    echo ""
+    echo "=== AllGather Test ==="
+    srun --ntasks-per-node=8 \
+         /usr/local/bin/allgather_perf \
+           -b 8 \
+           -e 1G \
+           -f 2 \
+           -g 1 \
+           -c 1 \
+           -n 100
+
+    echo ""
+    echo "=== Broadcast Test ==="
+    srun --ntasks-per-node=8 \
+         /usr/local/bin/broadcast_perf \
+           -b 8 \
+           -e 1G \
+           -f 2 \
+           -g 1 \
+           -c 1 \
+           -n 100
+
+    echo ""
+    echo "Tests completed successfully"
+
+  ttlSecondsAfterFinished: 3600

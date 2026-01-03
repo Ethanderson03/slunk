@@ -1,0 +1,70 @@
+#
+# topology.conf - Slunk Network Topology Configuration
+# Defines network topology for optimal job placement
+#
+
+#
+# TOPOLOGY TYPE
+# tree - Hierarchical fat-tree topology (common for InfiniBand)
+# block - Block-level topology
+# none - No topology awareness
+#
+
+#
+# FAT-TREE TOPOLOGY EXAMPLE
+# Typical HGX H100/B200 cluster with leaf/spine switches
+#
+
+# Level 0: Leaf switches (ToR)
+# Each leaf switch connects to 4-8 GPU nodes
+SwitchName=leaf01 Nodes=gpu-node-[0-7]
+SwitchName=leaf02 Nodes=gpu-node-[8-15]
+SwitchName=leaf03 Nodes=gpu-node-[16-23]
+SwitchName=leaf04 Nodes=gpu-node-[24-31]
+SwitchName=leaf05 Nodes=gpu-node-[32-39]
+SwitchName=leaf06 Nodes=gpu-node-[40-47]
+SwitchName=leaf07 Nodes=gpu-node-[48-55]
+SwitchName=leaf08 Nodes=gpu-node-[56-63]
+
+# Level 1: Spine switches
+# Spine switches connect all leaf switches
+SwitchName=spine01 Switches=leaf[01-04]
+SwitchName=spine02 Switches=leaf[05-08]
+
+# Level 2: Core switches (optional, for larger clusters)
+SwitchName=core01 Switches=spine[01-02]
+
+#
+# ALTERNATIVE: DRAGONFLY TOPOLOGY
+# Common for larger HPC systems
+#
+
+# Example dragonfly (uncomment if using dragonfly):
+# SwitchName=group0_router0 Nodes=gpu-node-[0-15]
+# SwitchName=group0_router1 Nodes=gpu-node-[16-31]
+# SwitchName=group0 Switches=group0_router[0-1]
+# SwitchName=group1_router0 Nodes=gpu-node-[32-47]
+# SwitchName=group1_router1 Nodes=gpu-node-[48-63]
+# SwitchName=group1 Switches=group1_router[0-1]
+
+#
+# NVSwitch TOPOLOGY (for H100/B200 SXM systems)
+# NVSwitch provides all-to-all GPU connectivity within a node
+#
+
+# For 8-GPU HGX systems, all GPUs are connected via NVSwitch
+# This is handled automatically by Slurm when using NVML detection
+# No explicit topology configuration needed for intra-node NVSwitch
+
+#
+# CUSTOM TOPOLOGY
+# Define based on your actual network infrastructure
+#
+${CUSTOM_TOPOLOGY:-# Custom topology not configured}
+
+#
+# LINK SPEEDS (optional, for cost-based scheduling)
+# LinkSpeed parameter can be added to SwitchName lines
+#
+# SwitchName=leaf01 Nodes=gpu-node-[0-7] LinkSpeed=400000
+# Where LinkSpeed is in Mbps (400000 = 400 Gbps InfiniBand NDR)

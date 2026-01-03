@@ -1,0 +1,213 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: slurmclusters.slunk.io
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.14.0
+spec:
+  group: slunk.io
+  names:
+    kind: SlurmCluster
+    listKind: SlurmClusterList
+    plural: slurmclusters
+    singular: slurmcluster
+    shortNames:
+      - sc
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Controller
+          type: boolean
+          jsonPath: .status.controllerReady
+        - name: Database
+          type: boolean
+          jsonPath: .status.databaseReady
+        - name: Compute
+          type: string
+          jsonPath: .status.computeNodesReady
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          description: SlurmCluster is the Schema for the slurmclusters API
+          type: object
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              description: SlurmClusterSpec defines the desired state of SlurmCluster
+              type: object
+              required:
+                - clusterName
+              properties:
+                clusterName:
+                  description: ClusterName is the name of the Slurm cluster
+                  type: string
+                controller:
+                  description: Controller configuration for slurmctld
+                  type: object
+                  properties:
+                    replicas:
+                      type: integer
+                      format: int32
+                      default: 2
+                      minimum: 1
+                    image:
+                      type: string
+                    resources:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                    nodeSelector:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    tolerations:
+                      type: array
+                      items:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                    storageSize:
+                      type: string
+                      default: "10Gi"
+                database:
+                  description: Database configuration for slurmdbd
+                  type: object
+                  properties:
+                    replicas:
+                      type: integer
+                      format: int32
+                      default: 1
+                    image:
+                      type: string
+                    external:
+                      type: object
+                      properties:
+                        host:
+                          type: string
+                        port:
+                          type: integer
+                          format: int32
+                          default: 3306
+                        database:
+                          type: string
+                          default: "slurm_acct_db"
+                        secretRef:
+                          type: object
+                          properties:
+                            name:
+                              type: string
+                    storageSize:
+                      type: string
+                      default: "50Gi"
+                compute:
+                  description: Compute node configuration
+                  type: object
+                  properties:
+                    nodeSelector:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    gpuPerNode:
+                      type: integer
+                      format: int32
+                      default: 8
+                    image:
+                      type: string
+                    tolerations:
+                      type: array
+                      items:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                auth:
+                  description: Authentication configuration
+                  type: object
+                  properties:
+                    mungeSecretRef:
+                      type: object
+                      properties:
+                        name:
+                          type: string
+                    jwtEnabled:
+                      type: boolean
+                      default: true
+                networking:
+                  description: Networking configuration
+                  type: object
+                  properties:
+                    infiniband:
+                      type: object
+                      properties:
+                        enabled:
+                          type: boolean
+                        devices:
+                          type: array
+                          items:
+                            type: string
+                storage:
+                  description: Storage configuration
+                  type: object
+                  properties:
+                    lustre:
+                      type: object
+                      properties:
+                        mgsAddress:
+                          type: string
+                        mounts:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              path:
+                                type: string
+                              fsName:
+                                type: string
+                suspend:
+                  description: Suspend indicates if the cluster should be suspended
+                  type: boolean
+            status:
+              description: SlurmClusterStatus defines the observed state of SlurmCluster
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum:
+                    - Pending
+                    - Creating
+                    - Running
+                    - Updating
+                    - Failed
+                    - Terminating
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                controllerReady:
+                  type: boolean
+                databaseReady:
+                  type: boolean
+                computeNodesReady:
+                  type: integer
+                  format: int32
+                computeNodesTotal:
+                  type: integer
+                  format: int32
+                observedGeneration:
+                  type: integer
+                  format: int64

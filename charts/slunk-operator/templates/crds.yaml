@@ -1,0 +1,399 @@
+{{- if .Values.crds.install }}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: slurmclusters.slunk.io
+  labels:
+    {{- include "slunk-operator.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.crds.keep }}
+    "helm.sh/resource-policy": keep
+    {{- end }}
+spec:
+  group: slunk.io
+  names:
+    kind: SlurmCluster
+    listKind: SlurmClusterList
+    plural: slurmclusters
+    singular: slurmcluster
+    shortNames:
+      - sc
+      - slurm
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Status
+          type: string
+          jsonPath: .status.phase
+        - name: Nodes
+          type: integer
+          jsonPath: .status.readyNodes
+        - name: Controller
+          type: string
+          jsonPath: .status.controllerStatus
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - clusterName
+              properties:
+                clusterName:
+                  type: string
+                  description: Name of the Slurm cluster
+                  minLength: 1
+                  maxLength: 63
+                controller:
+                  type: object
+                  description: Slurm controller configuration
+                  properties:
+                    replicas:
+                      type: integer
+                      default: 2
+                      minimum: 1
+                    image:
+                      type: object
+                      properties:
+                        repository:
+                          type: string
+                          default: "slunk/slurmctld"
+                        tag:
+                          type: string
+                          default: "24.05"
+                        pullPolicy:
+                          type: string
+                          enum: ["Always", "IfNotPresent", "Never"]
+                          default: "IfNotPresent"
+                    resources:
+                      type: object
+                      x-kubernetes-preserve-unknown-fields: true
+                    storageSize:
+                      type: string
+                      default: "10Gi"
+                database:
+                  type: object
+                  description: Slurm database configuration
+                  properties:
+                    enabled:
+                      type: boolean
+                      default: true
+                    replicas:
+                      type: integer
+                      default: 1
+                    storageSize:
+                      type: string
+                      default: "50Gi"
+                compute:
+                  type: object
+                  description: Compute node configuration
+                  properties:
+                    nodeSelector:
+                      type: object
+                      additionalProperties:
+                        type: string
+                    gpuPerNode:
+                      type: integer
+                      default: 8
+                      minimum: 1
+                    memoryPerNode:
+                      type: string
+                    cpuPerNode:
+                      type: integer
+                networking:
+                  type: object
+                  description: Network configuration
+                  properties:
+                    infiniband:
+                      type: object
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: false
+                        devices:
+                          type: array
+                          items:
+                            type: string
+                    nccl:
+                      type: object
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: true
+                storage:
+                  type: object
+                  description: Storage configuration
+                  properties:
+                    lustre:
+                      type: object
+                      properties:
+                        enabled:
+                          type: boolean
+                          default: false
+                        mgsAddress:
+                          type: string
+                        mounts:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              name:
+                                type: string
+                              path:
+                                type: string
+                              fsname:
+                                type: string
+                suspend:
+                  type: boolean
+                  default: false
+                  description: Suspend the cluster (scale down all components)
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: ["Pending", "Creating", "Running", "Degraded", "Failed", "Suspended"]
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                controllerStatus:
+                  type: string
+                databaseStatus:
+                  type: string
+                readyNodes:
+                  type: integer
+                totalNodes:
+                  type: integer
+                observedGeneration:
+                  type: integer
+                  format: int64
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: slurmjobs.slunk.io
+  labels:
+    {{- include "slunk-operator.labels" . | nindent 4 }}
+  annotations:
+    {{- if .Values.crds.keep }}
+    "helm.sh/resource-policy": keep
+    {{- end }}
+spec:
+  group: slunk.io
+  names:
+    kind: SlurmJob
+    listKind: SlurmJobList
+    plural: slurmjobs
+    singular: slurmjob
+    shortNames:
+      - sj
+      - sjob
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Cluster
+          type: string
+          jsonPath: .spec.clusterRef.name
+        - name: Job ID
+          type: integer
+          jsonPath: .status.jobId
+        - name: State
+          type: string
+          jsonPath: .status.state
+        - name: Nodes
+          type: integer
+          jsonPath: .spec.nodes
+        - name: GPUs
+          type: integer
+          jsonPath: .spec.gpusPerNode
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              type: object
+              required:
+                - clusterRef
+                - script
+              properties:
+                clusterRef:
+                  type: object
+                  description: Reference to the SlurmCluster
+                  required:
+                    - name
+                  properties:
+                    name:
+                      type: string
+                    namespace:
+                      type: string
+                name:
+                  type: string
+                  description: Job name
+                partition:
+                  type: string
+                  description: Slurm partition
+                  default: "gpu"
+                nodes:
+                  type: integer
+                  description: Number of nodes
+                  default: 1
+                  minimum: 1
+                tasksPerNode:
+                  type: integer
+                  description: Tasks per node
+                cpusPerTask:
+                  type: integer
+                  description: CPUs per task
+                gpusPerNode:
+                  type: integer
+                  description: GPUs per node
+                  minimum: 0
+                time:
+                  type: string
+                  description: Time limit (HH:MM:SS or D-HH:MM:SS)
+                  pattern: '^(\d+-)?(\d{1,2}:)?\d{1,2}:\d{2}$'
+                memory:
+                  type: string
+                  description: Memory per node (e.g., 64G)
+                exclusiveNodes:
+                  type: boolean
+                  description: Request exclusive access to nodes
+                  default: false
+                qos:
+                  type: string
+                  description: Quality of Service
+                account:
+                  type: string
+                  description: Account to charge
+                workingDir:
+                  type: string
+                  description: Working directory
+                output:
+                  type: string
+                  description: stdout file path
+                error:
+                  type: string
+                  description: stderr file path
+                env:
+                  type: array
+                  description: Environment variables
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      value:
+                        type: string
+                      valueFrom:
+                        type: object
+                        x-kubernetes-preserve-unknown-fields: true
+                script:
+                  type: string
+                  description: Job script content
+                scriptConfigMapRef:
+                  type: object
+                  description: Reference to ConfigMap containing script
+                  properties:
+                    name:
+                      type: string
+                    key:
+                      type: string
+                      default: "script.sh"
+                ttlSecondsAfterFinished:
+                  type: integer
+                  description: TTL for cleanup after job finishes
+                  minimum: 0
+                  default: 86400
+                suspend:
+                  type: boolean
+                  description: Suspend job submission
+                  default: false
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: ["Pending", "Submitted", "Running", "Completed", "Failed", "Cancelled", "Timeout"]
+                jobId:
+                  type: integer
+                  description: Slurm job ID
+                state:
+                  type: string
+                  description: Slurm job state
+                nodeList:
+                  type: string
+                  description: Allocated nodes
+                startTime:
+                  type: string
+                  format: date-time
+                endTime:
+                  type: string
+                  format: date-time
+                exitCode:
+                  type: integer
+                reason:
+                  type: string
+                  description: Reason for current state
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                      status:
+                        type: string
+                      lastTransitionTime:
+                        type: string
+                        format: date-time
+                      reason:
+                        type: string
+                      message:
+                        type: string
+                observedGeneration:
+                  type: integer
+                  format: int64
+{{- end }}

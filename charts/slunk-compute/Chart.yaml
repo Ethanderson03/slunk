@@ -1,0 +1,20 @@
+apiVersion: v2
+name: slunk-compute
+description: Slunk Compute - slurmd DaemonSet for GPU compute nodes
+type: application
+version: 0.1.0
+appVersion: "24.05"
+keywords:
+  - slurm
+  - slurmd
+  - gpu
+  - h100
+  - b200
+  - hpc
+  - kubernetes
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk/slunk
+sources:
+  - https://github.com/slunk/slunk
+dependencies: []

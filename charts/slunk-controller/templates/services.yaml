@@ -1,0 +1,114 @@
+{{- if .Values.slurmctld.enabled }}
+# slurmctld service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmctld
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmctld
+  {{- with .Values.service.slurmctld.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.slurmctld.type }}
+  ports:
+    - port: {{ .Values.service.slurmctld.port }}
+      targetPort: slurmctld
+      protocol: TCP
+      name: slurmctld
+    - port: 6820
+      targetPort: slurmctld-ha
+      protocol: TCP
+      name: slurmctld-ha
+  selector:
+    {{- include "slunk-controller.slurmctld.selectorLabels" . | nindent 4 }}
+---
+# slurmctld headless service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmctld-headless
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmctld
+spec:
+  type: ClusterIP
+  clusterIP: None
+  publishNotReadyAddresses: true
+  ports:
+    - port: {{ .Values.service.slurmctld.port }}
+      targetPort: slurmctld
+      protocol: TCP
+      name: slurmctld
+    - port: 6820
+      targetPort: slurmctld-ha
+      protocol: TCP
+      name: slurmctld-ha
+  selector:
+    {{- include "slunk-controller.slurmctld.selectorLabels" . | nindent 4 }}
+{{- end }}
+---
+{{- if .Values.slurmdbd.enabled }}
+# slurmdbd service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmdbd
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmdbd
+  {{- with .Values.service.slurmdbd.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.slurmdbd.type }}
+  ports:
+    - port: {{ .Values.service.slurmdbd.port }}
+      targetPort: slurmdbd
+      protocol: TCP
+      name: slurmdbd
+  selector:
+    {{- include "slunk-controller.slurmdbd.selectorLabels" . | nindent 4 }}
+---
+# slurmdbd headless service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmdbd-headless
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmdbd
+spec:
+  type: ClusterIP
+  clusterIP: None
+  ports:
+    - port: {{ .Values.service.slurmdbd.port }}
+      targetPort: slurmdbd
+      protocol: TCP
+      name: slurmdbd
+  selector:
+    {{- include "slunk-controller.slurmdbd.selectorLabels" . | nindent 4 }}
+{{- end }}
+---
+{{- if .Values.slurmrestd.enabled }}
+# slurmrestd service
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmrestd
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmrestd
+spec:
+  type: {{ .Values.slurmrestd.service.type }}
+  ports:
+    - port: {{ .Values.slurmrestd.service.port }}
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "slunk-controller.slurmrestd.selectorLabels" . | nindent 4 }}
+{{- end }}

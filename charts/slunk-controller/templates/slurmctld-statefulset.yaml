@@ -1,0 +1,183 @@
+{{- if .Values.slurmctld.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmctld
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmctld
+spec:
+  replicas: {{ .Values.slurmctld.replicas }}
+  serviceName: {{ include "slunk-controller.fullname" . }}-slurmctld-headless
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "slunk-controller.slurmctld.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmaps.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "slunk-controller.slurmctld.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "slunk-controller.serviceAccountName" . }}
+      {{- if .Values.priorityClassName }}
+      priorityClassName: {{ .Values.priorityClassName }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        - name: wait-for-slurmdbd
+          image: busybox:1.36
+          command:
+            - /bin/sh
+            - -c
+            - |
+              echo "Waiting for slurmdbd..."
+              until nc -z {{ include "slunk-controller.fullname" . }}-slurmdbd {{ .Values.service.slurmdbd.port }}; do
+                echo "slurmdbd not ready, waiting..."
+                sleep 5
+              done
+              echo "slurmdbd is ready"
+      containers:
+        - name: slurmctld
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.slurmctld.image.repository }}:{{ .Values.slurmctld.image.tag }}"
+          imagePullPolicy: {{ .Values.slurmctld.image.pullPolicy }}
+          command:
+            - /usr/local/bin/entrypoint.sh
+          args:
+            - slurmctld
+            - -D
+            - -vvv
+            {{- range .Values.slurmctld.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          env:
+            - name: CLUSTER_NAME
+              value: {{ .Values.cluster.name | quote }}
+            - name: SLURMCTLD_HOST
+              value: {{ include "slunk-controller.slurmctldHost" . | quote }}
+            - name: SLURMDBD_HOST
+              value: {{ include "slunk-controller.slurmdbdHost" . | quote }}
+            - name: SLURMDBD_PORT
+              value: {{ .Values.service.slurmdbd.port | quote }}
+            {{- range .Values.slurmctld.extraEnvVars }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+          ports:
+            - name: slurmctld
+              containerPort: 6817
+              protocol: TCP
+            - name: slurmctld-ha
+              containerPort: 6820
+              protocol: TCP
+          volumeMounts:
+            - name: slurm-config
+              mountPath: /etc/slurm
+            - name: munge-key
+              mountPath: /secrets
+              readOnly: true
+            - name: jwt-key
+              mountPath: /secrets/jwt
+              readOnly: true
+            - name: state
+              mountPath: /var/spool/slurmctld
+            - name: munge-socket
+              mountPath: /run/munge
+            - name: scripts
+              mountPath: /etc/slurm/prolog.sh
+              subPath: prolog.sh
+            - name: scripts
+              mountPath: /etc/slurm/epilog.sh
+              subPath: epilog.sh
+            - name: scripts
+              mountPath: /etc/slurm/health-check.sh
+              subPath: health-check.sh
+            {{- range .Values.slurmctld.extraVolumeMounts }}
+            - {{- toYaml . | nindent 14 }}
+            {{- end }}
+          livenessProbe:
+            exec:
+              command:
+                - /usr/local/bin/healthcheck.sh
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command:
+                - /usr/local/bin/healthcheck.sh
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.slurmctld.resources | nindent 12 }}
+      volumes:
+        - name: slurm-config
+          configMap:
+            name: {{ include "slunk-controller.fullname" . }}-config
+        - name: munge-key
+          secret:
+            secretName: {{ include "slunk-controller.mungeSecretName" . }}
+            defaultMode: 0400
+        - name: jwt-key
+          secret:
+            secretName: {{ include "slunk-controller.jwtSecretName" . }}
+            defaultMode: 0400
+        - name: munge-socket
+          hostPath:
+            path: /run/munge
+            type: DirectoryOrCreate
+        - name: scripts
+          configMap:
+            name: {{ include "slunk-controller.fullname" . }}-scripts
+            defaultMode: 0755
+        {{- range .Values.slurmctld.extraVolumes }}
+        - {{- toYaml . | nindent 10 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.slurmctld.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+        {{- with .Values.slurmctld.persistence.annotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      spec:
+        accessModes:
+          {{- toYaml .Values.slurmctld.persistence.accessModes | nindent 10 }}
+        {{- if .Values.slurmctld.persistence.storageClass }}
+        storageClassName: {{ .Values.slurmctld.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.slurmctld.persistence.size | quote }}
+  {{- end }}
+{{- end }}

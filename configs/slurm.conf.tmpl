@@ -1,0 +1,193 @@
+#
+# slurm.conf - Slunk Slurm Configuration
+# Auto-generated template - do not edit directly
+#
+
+#
+# CLUSTER IDENTIFICATION
+#
+ClusterName=${CLUSTER_NAME:-slunk}
+SlurmctldHost=${SLURMCTLD_HOST:-slurmctld-0}
+SlurmctldHost=${SLURMCTLD_BACKUP_HOST:-slurmctld-1}
+
+#
+# AUTHENTICATION
+#
+AuthType=auth/munge
+AuthInfo=/run/munge/munge.socket.2
+CredType=cred/munge
+
+# JWT for REST API
+AuthAltTypes=auth/jwt
+AuthAltParameters=jwt_key=/var/spool/slurmctld/jwt_hs256.key
+
+#
+# SLURMCTLD CONFIGURATION
+#
+SlurmctldPort=${SLURMCTLD_PORT:-6817}
+SlurmctldTimeout=${SLURMCTLD_TIMEOUT:-300}
+SlurmctldDebug=${SLURMCTLD_DEBUG:-info}
+SlurmctldLogFile=/var/log/slurm/slurmctld.log
+SlurmctldPidFile=/var/run/slurm/slurmctld.pid
+SlurmctldParameters=enable_configless
+
+# State preservation
+StateSaveLocation=/var/spool/slurmctld/state
+SlurmctldSyslogDebug=${SLURMCTLD_SYSLOG_DEBUG:-info}
+
+#
+# SLURMD CONFIGURATION
+#
+SlurmdPort=${SLURMD_PORT:-6818}
+SlurmdTimeout=${SLURMD_TIMEOUT:-300}
+SlurmdDebug=${SLURMD_DEBUG:-info}
+SlurmdLogFile=/var/log/slurm/slurmd.log
+SlurmdPidFile=/var/run/slurm/slurmd.pid
+SlurmdSpoolDir=/var/spool/slurmd
+SlurmdSyslogDebug=${SLURMD_SYSLOG_DEBUG:-info}
+
+#
+# PROCESS TRACKING
+#
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup,task/affinity
+
+#
+# SCHEDULING
+#
+SchedulerType=sched/backfill
+SchedulerParameters=bf_continue,bf_max_job_test=5000,bf_resolution=60,bf_window=10080,default_queue_depth=10000,max_rpc_cnt=100
+
+# Preemption
+PreemptType=${PREEMPT_TYPE:-preempt/partition_prio}
+PreemptMode=${PREEMPT_MODE:-REQUEUE}
+PreemptExemptTime=${PREEMPT_EXEMPT_TIME:-00:05:00}
+
+#
+# RESOURCE SELECTION
+#
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+
+#
+# JOB PRIORITY
+#
+PriorityType=priority/multifactor
+PriorityDecayHalfLife=${PRIORITY_DECAY:-14-0}
+PriorityCalcPeriod=${PRIORITY_CALC_PERIOD:-5}
+PriorityFavorSmall=${PRIORITY_FAVOR_SMALL:-NO}
+PriorityMaxAge=${PRIORITY_MAX_AGE:-14-0}
+PriorityUsageResetPeriod=${PRIORITY_RESET:-MONTHLY}
+PriorityWeightAge=${PRIORITY_WEIGHT_AGE:-1000}
+PriorityWeightFairshare=${PRIORITY_WEIGHT_FAIRSHARE:-10000}
+PriorityWeightJobSize=${PRIORITY_WEIGHT_JOBSIZE:-1000}
+PriorityWeightPartition=${PRIORITY_WEIGHT_PARTITION:-10000}
+PriorityWeightQOS=${PRIORITY_WEIGHT_QOS:-10000}
+
+#
+# FAIRSHARE
+#
+FairShareDampeningFactor=${FAIRSHARE_DAMPENING:-1}
+AccountingStorageEnforce=associations,limits,qos,safe
+
+#
+# ACCOUNTING
+#
+AccountingStorageType=accounting_storage/slurmdbd
+AccountingStorageHost=${SLURMDBD_HOST:-slurmdbd}
+AccountingStoragePort=${SLURMDBD_PORT:-6819}
+AccountingStoreFlags=job_comment,job_env,job_script
+JobCompType=jobcomp/none
+JobAcctGatherType=jobacct_gather/cgroup
+JobAcctGatherFrequency=task=30,energy=30,network=30
+
+#
+# GPU / GRES CONFIGURATION
+#
+GresTypes=gpu
+# GPU GRES configuration is in gres.conf
+
+#
+# TOPOLOGY (for InfiniBand)
+#
+TopologyPlugin=${TOPOLOGY_PLUGIN:-topology/tree}
+# Topology is defined in topology.conf
+
+#
+# COMMUNICATION
+#
+SrunPortRange=${SRUN_PORT_RANGE:-60001-60100}
+CommunicationParameters=NoAddrCache
+TreeWidth=${TREE_WIDTH:-50}
+
+# MPI Configuration
+MpiDefault=${MPI_DEFAULT:-pmix}
+MpiParams=${MPI_PARAMS:-}
+
+#
+# PROLOG / EPILOG
+#
+Prolog=/etc/slurm/prolog.sh
+Epilog=/etc/slurm/epilog.sh
+PrologFlags=Alloc,Serial
+EpilogMsgTime=${EPILOG_MSG_TIME:-2000}
+
+# Health Check
+HealthCheckProgram=/etc/slurm/health-check.sh
+HealthCheckInterval=${HEALTH_CHECK_INTERVAL:-600}
+HealthCheckNodeState=ANY
+
+#
+# POWER MANAGEMENT (disabled by default for GPU clusters)
+#
+SuspendProgram=
+ResumeProgram=
+SuspendTime=INFINITE
+ResumeTimeout=600
+
+#
+# TIMEOUTS AND LIMITS
+#
+InactiveLimit=0
+KillWait=${KILL_WAIT:-30}
+MinJobAge=${MIN_JOB_AGE:-300}
+MaxJobCount=${MAX_JOB_COUNT:-100000}
+MaxStepCount=${MAX_STEP_COUNT:-40000}
+MaxArraySize=${MAX_ARRAY_SIZE:-10001}
+MaxNodeCount=${MAX_NODE_COUNT:-4096}
+MessageTimeout=${MESSAGE_TIMEOUT:-60}
+OverTimeLimit=${OVER_TIME_LIMIT:-0}
+UnkillableStepTimeout=${UNKILLABLE_STEP_TIMEOUT:-60}
+WaitTime=${WAIT_TIME:-0}
+
+#
+# USERS
+#
+SlurmUser=slurm
+SlurmdUser=root
+
+#
+# COMPUTE NODES
+# These are auto-generated from Kubernetes node labels
+# Format: NodeName=<name> CPUs=<n> RealMemory=<mb> Gres=gpu:<type>:<count> State=UNKNOWN
+#
+${NODE_CONFIG:-# No nodes configured - will be auto-discovered}
+
+#
+# PARTITIONS
+#
+PartitionName=all Nodes=ALL Default=YES MaxTime=${PARTITION_ALL_MAXTIME:-INFINITE} State=UP OverSubscribe=EXCLUSIVE
+PartitionName=gpu Nodes=ALL MaxTime=${PARTITION_GPU_MAXTIME:-INFINITE} State=UP OverSubscribe=EXCLUSIVE
+PartitionName=batch Nodes=ALL MaxTime=${PARTITION_BATCH_MAXTIME:-7-00:00:00} State=UP OverSubscribe=EXCLUSIVE
+PartitionName=interactive Nodes=ALL MaxTime=${PARTITION_INTERACTIVE_MAXTIME:-4:00:00} State=UP Priority=100 OverSubscribe=EXCLUSIVE
+PartitionName=debug Nodes=ALL MaxTime=${PARTITION_DEBUG_MAXTIME:-1:00:00} State=UP Priority=200 OverSubscribe=EXCLUSIVE
+
+#
+# RETURN CODES
+#
+ReturnToService=${RETURN_TO_SERVICE:-2}
+
+#
+# DEBUG FLAGS (uncomment as needed)
+#
+#DebugFlags=Backfill,BackfillMap,CPU_Bind,Gang,Gres,NO_CONF_HASH,Priority,Reservation,SelectType,Steps

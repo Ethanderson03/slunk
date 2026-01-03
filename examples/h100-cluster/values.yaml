@@ -1,0 +1,220 @@
+# Slunk H100 Cluster Example
+# Configuration for a production H100 GPU cluster
+
+global:
+  clusterName: "h100-cluster"
+  storageClass: "fast-nvme"
+
+# Enable all components
+auth:
+  enabled: true
+database:
+  enabled: true
+etcd:
+  enabled: true
+controller:
+  enabled: true
+compute:
+  enabled: true
+networking:
+  enabled: true
+storage:
+  enabled: true
+monitoring:
+  enabled: true
+
+# Authentication
+slunk-auth:
+  munge:
+    enabled: true
+    key:
+      existingSecret: "slunk-munge-key"
+      secretKey: "munge.key"
+  jwt:
+    enabled: true
+    key:
+      existingSecret: "slunk-jwt-key"
+
+# Database
+slunk-database:
+  mariadb:
+    auth:
+      existingSecret: "slunk-db-credentials"
+    primary:
+      persistence:
+        size: 100Gi
+        storageClass: "fast-nvme"
+      resources:
+        requests:
+          cpu: 2000m
+          memory: 4Gi
+        limits:
+          cpu: 4000m
+          memory: 8Gi
+
+# etcd
+slunk-etcd:
+  etcd:
+    replicas: 3
+    persistence:
+      size: 20Gi
+      storageClass: "fast-nvme"
+
+# Controller
+slunk-controller:
+  cluster:
+    name: "h100-cluster"
+  slurmctld:
+    replicas: 2
+    image:
+      repository: slunk/slurmctld
+      tag: "24.05-h100"
+    resources:
+      requests:
+        cpu: 4000m
+        memory: 16Gi
+      limits:
+        cpu: 8000m
+        memory: 32Gi
+    persistence:
+      size: 50Gi
+    nodeSelector:
+      node-role.kubernetes.io/control-plane: ""
+    tolerations:
+      - key: "node-role.kubernetes.io/control-plane"
+        operator: "Exists"
+        effect: "NoSchedule"
+  slurmdbd:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 2000m
+        memory: 4Gi
+    database:
+      host: "slunk-database"
+      port: 3306
+      name: "slurm_acct_db"
+      existingSecret: "slunk-db-credentials"
+  slurmrestd:
+    enabled: true
+    replicas: 2
+
+# Compute nodes
+slunk-compute:
+  gpu:
+    enabled: true
+    nodeSelector:
+      nvidia.com/gpu.product: "NVIDIA-H100-80GB-HBM3"
+    expectedCount: 8
+    nccl:
+      enabled: true
+      ibDisable: 0
+      netGdrLevel: 5
+      p2pLevel: "NVL"
+  slurmd:
+    image:
+      repository: slunk/slurmd
+      tag: "24.05-h100"
+    resources:
+      requests:
+        cpu: 2000m
+        memory: 4Gi
+      limits:
+        cpu: 4000m
+        memory: 8Gi
+  node:
+    reservedMemory: 16384  # 16GB reserved for system
+  tolerations:
+    - key: "nvidia.com/gpu"
+      operator: "Exists"
+      effect: "NoSchedule"
+  storage:
+    scratch:
+      enabled: true
+      hostPath: /scratch
+    home:
+      enabled: true
+      hostPath: /home
+    apps:
+      enabled: true
+      hostPath: /apps
+
+# Networking
+slunk-networking:
+  infiniband:
+    enabled: true
+    devicePlugin:
+      config:
+        resources:
+          - resourceName: "rdma/hca_shared_devices_a"
+            rdmaHcaMax: 1000
+            devices:
+              - "mlx5_0"
+              - "mlx5_1"
+              - "mlx5_2"
+              - "mlx5_3"
+              - "mlx5_4"
+              - "mlx5_5"
+              - "mlx5_6"
+              - "mlx5_7"
+  multus:
+    enabled: true
+  nccl:
+    enabled: true
+    ibHcaList: "mlx5_0,mlx5_1,mlx5_2,mlx5_3,mlx5_4,mlx5_5,mlx5_6,mlx5_7"
+
+# Storage
+slunk-storage:
+  lustre:
+    enabled: true
+    mgs:
+      address: "lustre-mgs.storage.svc"
+    filesystems:
+      - name: home
+        fsname: home
+        mountPath: /home
+        options: "flock,noatime"
+        storageClass:
+          create: true
+          reclaimPolicy: Retain
+      - name: scratch
+        fsname: scratch
+        mountPath: /scratch
+        options: "flock,noatime"
+        storageClass:
+          create: true
+          reclaimPolicy: Delete
+      - name: apps
+        fsname: apps
+        mountPath: /apps
+        options: "ro,noatime"
+        storageClass:
+          create: true
+          reclaimPolicy: Retain
+
+# Monitoring
+slunk-monitoring:
+  prometheus:
+    enabled: true
+    rules:
+      enabled: true
+  grafana:
+    enabled: true
+    dashboards:
+      enabled: true
+  slurmExporter:
+    enabled: true
+  dcgm:
+    enabled: true
+    metrics:
+      - DCGM_FI_DEV_GPU_TEMP
+      - DCGM_FI_DEV_POWER_USAGE
+      - DCGM_FI_DEV_GPU_UTIL
+      - DCGM_FI_DEV_MEM_COPY_UTIL
+      - DCGM_FI_DEV_FB_FREE
+      - DCGM_FI_DEV_FB_USED
+      - DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL
+      - DCGM_FI_DEV_ECC_DBE_VOL_TOTAL
+      - DCGM_FI_DEV_ECC_SBE_VOL_TOTAL
+  infinibandExporter:
+    enabled: true

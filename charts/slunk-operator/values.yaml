@@ -1,0 +1,106 @@
+# Slunk Operator Configuration
+
+# Operator image
+image:
+  repository: slunk/operator
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+# Image pull secrets
+imagePullSecrets: []
+
+# Number of replicas (leader election enabled for HA)
+replicaCount: 1
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Pod annotations
+podAnnotations: {}
+
+# Pod security context
+podSecurityContext:
+  runAsNonRoot: true
+
+# Container security context
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# Resource limits
+resources:
+  limits:
+    cpu: 500m
+    memory: 256Mi
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity: {}
+
+# Leader election configuration
+leaderElection:
+  enabled: true
+  namespace: ""  # Empty means use operator namespace
+
+# Metrics configuration
+metrics:
+  enabled: true
+  port: 8080
+  service:
+    type: ClusterIP
+    port: 8080
+
+# Health probes
+probes:
+  liveness:
+    port: 8081
+    path: /healthz
+  readiness:
+    port: 8081
+    path: /readyz
+
+# Logging
+logging:
+  level: info  # debug, info, warn, error
+  encoder: json  # json, console
+
+# Watch configuration
+watch:
+  # Namespaces to watch (empty = all namespaces)
+  namespaces: []
+
+# CRD configuration
+crds:
+  # Install CRDs during helm install
+  install: true
+  # Keep CRDs on uninstall (recommended)
+  keep: true
+
+# RBAC configuration
+rbac:
+  create: true
+  # Extra rules to add to the operator ClusterRole
+  extraRules: []
+
+# Webhook configuration (for validation/mutation)
+webhook:
+  enabled: false
+  port: 9443
+  certManager:
+    enabled: false
+    issuerRef:
+      name: ""
+      kind: ClusterIssuer

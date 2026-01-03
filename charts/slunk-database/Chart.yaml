@@ -1,0 +1,18 @@
+apiVersion: v2
+name: slunk-database
+description: Slunk Database - MariaDB for Slurm accounting
+type: application
+version: 0.1.0
+appVersion: "11.2"
+keywords:
+  - slurm
+  - mariadb
+  - database
+  - accounting
+  - kubernetes
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk/slunk
+sources:
+  - https://github.com/slunk/slunk
+dependencies: []

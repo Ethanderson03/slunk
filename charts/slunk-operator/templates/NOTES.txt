@@ -1,0 +1,59 @@
+Slunk Operator has been installed successfully!
+
+1. Check operator status:
+   kubectl get pods -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "slunk-operator.name" . }}
+
+2. View operator logs:
+   kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/name={{ include "slunk-operator.name" . }} -f
+
+3. Create a SlurmCluster:
+   cat <<EOF | kubectl apply -f -
+   apiVersion: slunk.io/v1alpha1
+   kind: SlurmCluster
+   metadata:
+     name: my-cluster
+     namespace: {{ .Release.Namespace }}
+   spec:
+     clusterName: my-cluster
+     controller:
+       replicas: 2
+     compute:
+       nodeSelector:
+         nvidia.com/gpu.present: "true"
+       gpuPerNode: 8
+   EOF
+
+4. Submit a SlurmJob:
+   cat <<EOF | kubectl apply -f -
+   apiVersion: slunk.io/v1alpha1
+   kind: SlurmJob
+   metadata:
+     name: test-job
+     namespace: {{ .Release.Namespace }}
+   spec:
+     clusterRef:
+       name: my-cluster
+     partition: gpu
+     nodes: 1
+     gpusPerNode: 8
+     time: "00:10:00"
+     script: |
+       #!/bin/bash
+       hostname
+       nvidia-smi
+   EOF
+
+5. Check cluster status:
+   kubectl get slurmclusters -n {{ .Release.Namespace }}
+
+6. Check job status:
+   kubectl get slurmjobs -n {{ .Release.Namespace }}
+
+{{- if .Values.metrics.enabled }}
+
+7. Access metrics:
+   kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "slunk-operator.fullname" . }}-metrics {{ .Values.metrics.service.port }}:{{ .Values.metrics.service.port }}
+   curl http://localhost:{{ .Values.metrics.service.port }}/metrics
+{{- end }}
+
+For more information, visit: https://github.com/slunk-io/slunk

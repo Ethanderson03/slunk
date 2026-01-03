@@ -1,0 +1,156 @@
+# Slunk B200 Cluster Example
+# Configuration for a production Blackwell B200 GPU cluster
+
+global:
+  clusterName: "b200-cluster"
+  storageClass: "fast-nvme"
+
+# Enable all components
+auth:
+  enabled: true
+database:
+  enabled: true
+etcd:
+  enabled: true
+controller:
+  enabled: true
+compute:
+  enabled: true
+networking:
+  enabled: true
+storage:
+  enabled: true
+monitoring:
+  enabled: true
+
+# Authentication
+slunk-auth:
+  munge:
+    enabled: true
+    key:
+      existingSecret: "slunk-munge-key"
+  jwt:
+    enabled: true
+    key:
+      existingSecret: "slunk-jwt-key"
+
+# Database
+slunk-database:
+  mariadb:
+    auth:
+      existingSecret: "slunk-db-credentials"
+    primary:
+      persistence:
+        size: 200Gi
+
+# etcd
+slunk-etcd:
+  etcd:
+    replicas: 5  # Larger cluster needs more etcd
+    persistence:
+      size: 50Gi
+
+# Controller
+slunk-controller:
+  cluster:
+    name: "b200-cluster"
+  slurmctld:
+    replicas: 3  # More replicas for larger cluster
+    image:
+      repository: slunk/slurmctld
+      tag: "24.05-b200"
+    resources:
+      requests:
+        cpu: 8000m
+        memory: 32Gi
+      limits:
+        cpu: 16000m
+        memory: 64Gi
+  slurmdbd:
+    replicas: 2
+    resources:
+      requests:
+        cpu: 4000m
+        memory: 8Gi
+
+# Compute nodes - B200 specific
+slunk-compute:
+  gpu:
+    enabled: true
+    nodeSelector:
+      nvidia.com/gpu.product: "NVIDIA-B200"
+    expectedCount: 8
+    types:
+      - b200
+      - b200_sxm
+      - b200_nvl
+    mig:
+      enabled: false  # B200 supports MIG if needed
+    nccl:
+      enabled: true
+      ibDisable: 0
+      netGdrLevel: 5
+      p2pLevel: "NVL"
+  slurmd:
+    image:
+      repository: slunk/slurmd
+      tag: "24.05-b200"
+    resources:
+      requests:
+        cpu: 4000m
+        memory: 8Gi
+  node:
+    reservedMemory: 32768  # 32GB reserved for system (B200 has more memory)
+
+# Networking - Enhanced for B200
+slunk-networking:
+  infiniband:
+    enabled: true
+    devicePlugin:
+      config:
+        resources:
+          - resourceName: "rdma/hca_shared_devices_a"
+            rdmaHcaMax: 1000
+            devices:
+              - "mlx5_0"
+              - "mlx5_1"
+              - "mlx5_2"
+              - "mlx5_3"
+              - "mlx5_4"
+              - "mlx5_5"
+              - "mlx5_6"
+              - "mlx5_7"
+  nccl:
+    enabled: true
+    ibHcaList: "mlx5_0,mlx5_1,mlx5_2,mlx5_3,mlx5_4,mlx5_5,mlx5_6,mlx5_7"
+    # B200 specific optimizations
+    p2pDisable: 0
+    p2pLevel: "NVL"
+    netGdrLevel: 5
+
+# Storage
+slunk-storage:
+  lustre:
+    enabled: true
+    mgs:
+      address: "lustre-mgs.storage.svc"
+    filesystems:
+      - name: home
+        fsname: home
+        mountPath: /home
+      - name: scratch
+        fsname: scratch
+        mountPath: /scratch
+      - name: datasets
+        fsname: datasets
+        mountPath: /datasets
+        options: "ro,noatime"
+
+# Monitoring
+slunk-monitoring:
+  prometheus:
+    enabled: true
+  grafana:
+    enabled: true
+  dcgm:
+    enabled: true

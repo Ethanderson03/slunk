@@ -1,0 +1,18 @@
+apiVersion: v2
+name: slunk-auth
+description: Slunk Authentication - Munge and JWT authentication for Slurm
+type: application
+version: 0.1.0
+appVersion: "24.05"
+keywords:
+  - slurm
+  - munge
+  - authentication
+  - hpc
+  - kubernetes
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk/slunk
+sources:
+  - https://github.com/slunk/slunk
+dependencies: []

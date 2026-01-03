@@ -1,0 +1,124 @@
+================================================================================
+   _____ _             _
+  / ____| |           | |
+ | (___ | |_   _ _ __ | | __
+  \___ \| | | | | '_ \| |/ /
+  ____) | | |_| | | | |   <
+ |_____/|_|\__,_|_| |_|_|\_\
+
+ Slurm on Kubernetes for GPU Clusters
+================================================================================
+
+Thank you for installing {{ .Chart.Name }}!
+
+Your release is named: {{ .Release.Name }}
+Cluster name: {{ include "slunk.clusterName" . }}
+
+================================================================================
+GETTING STARTED
+================================================================================
+
+1. Wait for all pods to be ready:
+
+   kubectl get pods -n {{ .Release.Namespace }} -w
+
+2. Check Slurm cluster status:
+
+   kubectl exec -it {{ .Release.Name }}-slurmctld-0 -n {{ .Release.Namespace }} -- sinfo
+
+3. View compute nodes:
+
+   kubectl exec -it {{ .Release.Name }}-slurmctld-0 -n {{ .Release.Namespace }} -- scontrol show nodes
+
+4. Submit a test job:
+
+   kubectl exec -it {{ .Release.Name }}-slurmctld-0 -n {{ .Release.Namespace }} -- \
+     sbatch --wrap="hostname; nvidia-smi"
+
+5. Check job queue:
+
+   kubectl exec -it {{ .Release.Name }}-slurmctld-0 -n {{ .Release.Namespace }} -- squeue
+
+{{- if .Values.controller.enabled }}
+{{- if index .Values "slunk-controller" "slurmrestd" "enabled" }}
+
+================================================================================
+REST API ACCESS
+================================================================================
+
+1. Port-forward the REST API:
+
+   kubectl port-forward svc/{{ .Release.Name }}-slurmrestd 6820:6820 -n {{ .Release.Namespace }}
+
+2. Generate an auth token:
+
+   TOKEN=$(kubectl exec {{ .Release.Name }}-slurmctld-0 -n {{ .Release.Namespace }} -- \
+     /etc/slurm/generate-token.sh)
+
+3. Query the API:
+
+   curl -H "X-SLURM-USER-TOKEN: $TOKEN" http://localhost:6820/slurm/v0.0.39/jobs
+
+{{- end }}
+{{- end }}
+
+{{- if .Values.monitoring.enabled }}
+
+================================================================================
+MONITORING
+================================================================================
+
+1. Access Grafana:
+
+   kubectl port-forward svc/{{ .Release.Name }}-grafana 3000:80 -n {{ .Release.Namespace }}
+
+   Open http://localhost:3000 in your browser
+   Default credentials: admin / admin (change on first login)
+
+2. Access Prometheus:
+
+   kubectl port-forward svc/{{ .Release.Name }}-prometheus 9090:9090 -n {{ .Release.Namespace }}
+
+{{- end }}
+
+================================================================================
+USING THE KUBERNETES OPERATOR (Optional)
+================================================================================
+
+If you installed the slunk-operator, you can manage jobs via CRDs:
+
+1. Submit a job:
+
+   cat <<EOF | kubectl apply -f -
+   apiVersion: slunk.io/v1alpha1
+   kind: SlurmJob
+   metadata:
+     name: my-job
+     namespace: {{ .Release.Namespace }}
+   spec:
+     clusterRef:
+       name: {{ include "slunk.clusterName" . }}
+     partition: gpu
+     nodes: 1
+     gpusPerNode: 8
+     time: "01:00:00"
+     script: |
+       #!/bin/bash
+       hostname
+       nvidia-smi
+   EOF
+
+2. Check job status:
+
+   kubectl get slurmjobs -n {{ .Release.Namespace }}
+
+================================================================================
+DOCUMENTATION
+================================================================================
+
+For more information, visit:
+  - Quickstart: https://github.com/slunk-io/slunk/docs/quickstart.md
+  - Architecture: https://github.com/slunk-io/slunk/docs/architecture.md
+  - GPU Config: https://github.com/slunk-io/slunk/docs/gpu-configuration.md
+
+================================================================================

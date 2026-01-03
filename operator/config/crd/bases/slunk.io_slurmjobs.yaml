@@ -1,0 +1,183 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: slurmjobs.slunk.io
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.14.0
+spec:
+  group: slunk.io
+  names:
+    kind: SlurmJob
+    listKind: SlurmJobList
+    plural: slurmjobs
+    singular: slurmjob
+    shortNames:
+      - sj
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: JobID
+          type: string
+          jsonPath: .status.slurmJobId
+        - name: State
+          type: string
+          jsonPath: .status.state
+        - name: Nodes
+          type: string
+          jsonPath: .status.nodeList
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+      schema:
+        openAPIV3Schema:
+          description: SlurmJob is the Schema for the slurmjobs API
+          type: object
+          properties:
+            apiVersion:
+              type: string
+            kind:
+              type: string
+            metadata:
+              type: object
+            spec:
+              description: SlurmJobSpec defines the desired state of SlurmJob
+              type: object
+              required:
+                - clusterRef
+                - script
+              properties:
+                clusterRef:
+                  description: ClusterRef references the SlurmCluster to submit to
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                partition:
+                  description: Partition is the Slurm partition to submit to
+                  type: string
+                  default: "gpu"
+                nodes:
+                  description: Nodes is the number of nodes requested
+                  type: integer
+                  format: int32
+                  default: 1
+                  minimum: 1
+                tasksPerNode:
+                  description: TasksPerNode is the number of tasks per node
+                  type: integer
+                  format: int32
+                cpusPerTask:
+                  description: CPUsPerTask is the number of CPUs per task
+                  type: integer
+                  format: int32
+                gpusPerNode:
+                  description: GPUsPerNode is the number of GPUs per node
+                  type: integer
+                  format: int32
+                memory:
+                  description: Memory per node
+                  type: string
+                time:
+                  description: Time limit
+                  type: string
+                script:
+                  description: Script is the job script content
+                  type: string
+                name:
+                  description: Name is the job name
+                  type: string
+                account:
+                  description: Account is the Slurm account
+                  type: string
+                qos:
+                  description: QOS is the quality of service
+                  type: string
+                constraints:
+                  description: Constraints for node selection
+                  type: string
+                env:
+                  description: Environment variables
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      value:
+                        type: string
+                workingDir:
+                  description: WorkingDir is the working directory
+                  type: string
+                output:
+                  description: Output file path pattern
+                  type: string
+                error:
+                  description: Error file path pattern
+                  type: string
+                array:
+                  description: Array job specification
+                  type: string
+                dependency:
+                  description: Dependency specification
+                  type: string
+                exclusiveNodes:
+                  description: ExclusiveNodes requests exclusive node access
+                  type: boolean
+                  default: true
+                ttlSecondsAfterFinished:
+                  description: TTLSecondsAfterFinished controls job cleanup
+                  type: integer
+                  format: int32
+            status:
+              description: SlurmJobStatus defines the observed state of SlurmJob
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum:
+                    - Pending
+                    - Submitting
+                    - Queued
+                    - Running
+                    - Completing
+                    - Completed
+                    - Failed
+                    - Cancelled
+                    - Timeout
+                slurmJobId:
+                  type: string
+                state:
+                  type: string
+                startTime:
+                  type: string
+                  format: date-time
+                completionTime:
+                  type: string
+                  format: date-time
+                exitCode:
+                  type: integer
+                  format: int32
+                nodeList:
+                  type: string
+                conditions:
+                  type: array
+                  items:
+                    type: object
+                    x-kubernetes-preserve-unknown-fields: true
+                submitTime:
+                  type: string
+                  format: date-time
+                message:
+                  type: string
+                observedGeneration:
+                  type: integer
+                  format: int64

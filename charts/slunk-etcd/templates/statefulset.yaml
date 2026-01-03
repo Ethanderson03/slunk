@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "slunk-etcd.fullname" . }}
+  labels:
+    {{- include "slunk-etcd.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.etcd.replicas }}
+  serviceName: {{ include "slunk-etcd.fullname" . }}-headless
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "slunk-etcd.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "slunk-etcd.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "slunk-etcd.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: etcd
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.etcd.image.repository }}:{{ .Values.etcd.image.tag }}"
+          imagePullPolicy: {{ .Values.etcd.image.pullPolicy }}
+          env:
+            - name: ETCD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: ETCD_DATA_DIR
+              value: /bitnami/etcd/data
+            - name: ETCD_INITIAL_CLUSTER
+              value: {{ include "slunk-etcd.initialCluster" . | quote }}
+            - name: ETCD_INITIAL_CLUSTER_STATE
+              value: "new"
+            - name: ETCD_INITIAL_CLUSTER_TOKEN
+              value: {{ include "slunk-etcd.fullname" . | quote }}
+            - name: ETCD_INITIAL_ADVERTISE_PEER_URLS
+              value: "http://$(ETCD_NAME).{{ include "slunk-etcd.fullname" . }}-headless:{{ .Values.service.peerPort }}"
+            - name: ETCD_LISTEN_PEER_URLS
+              value: "http://0.0.0.0:{{ .Values.service.peerPort }}"
+            - name: ETCD_ADVERTISE_CLIENT_URLS
+              value: "http://$(ETCD_NAME).{{ include "slunk-etcd.fullname" . }}-headless:{{ .Values.service.clientPort }}"
+            - name: ETCD_LISTEN_CLIENT_URLS
+              value: "http://0.0.0.0:{{ .Values.service.clientPort }}"
+            - name: ETCD_AUTO_COMPACTION_MODE
+              value: {{ .Values.etcd.config.autoCompactionMode | quote }}
+            - name: ETCD_AUTO_COMPACTION_RETENTION
+              value: {{ .Values.etcd.config.autoCompactionRetention | quote }}
+            - name: ETCD_QUOTA_BACKEND_BYTES
+              value: {{ .Values.etcd.config.quotaBackendBytes | quote }}
+            - name: ETCD_SNAPSHOT_COUNT
+              value: {{ .Values.etcd.config.snapshotCount | quote }}
+            {{- range .Values.etcd.extraEnvVars }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+          ports:
+            - name: client
+              containerPort: {{ .Values.service.clientPort }}
+              protocol: TCP
+            - name: peer
+              containerPort: {{ .Values.service.peerPort }}
+              protocol: TCP
+          volumeMounts:
+            - name: data
+              mountPath: /bitnami/etcd
+          livenessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - ETCDCTL_API=3 etcdctl --endpoints=http://localhost:{{ .Values.service.clientPort }} endpoint health
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - ETCDCTL_API=3 etcdctl --endpoints=http://localhost:{{ .Values.service.clientPort }} endpoint health
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.etcd.resources | nindent 12 }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.etcd.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+        {{- with .Values.etcd.persistence.annotations }}
+        annotations:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      spec:
+        accessModes:
+          {{- toYaml .Values.etcd.persistence.accessModes | nindent 10 }}
+        {{- if .Values.etcd.persistence.storageClass }}
+        storageClassName: {{ .Values.etcd.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.etcd.persistence.size | quote }}
+  {{- end }}

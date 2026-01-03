@@ -1,0 +1,105 @@
+# Slunk Storage Chart Values
+
+# Lustre configuration
+lustre:
+  # Enable Lustre CSI driver
+  enabled: true
+
+  # Lustre client image
+  client:
+    image:
+      repository: lustre/lustre-client
+      tag: "2.15.4"
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+  # MGS (Management Server) configuration
+  mgs:
+    # MGS address
+    address: ""
+    # MGS port (default: 988)
+    port: 988
+
+  # Filesystems to mount
+  filesystems:
+    # Home directories
+    - name: home
+      fsname: home
+      mountPath: /home
+      options: "flock,noatime"
+      storageClass:
+        create: true
+        reclaimPolicy: Retain
+
+    # Scratch space
+    - name: scratch
+      fsname: scratch
+      mountPath: /scratch
+      options: "flock,noatime"
+      storageClass:
+        create: true
+        reclaimPolicy: Delete
+
+    # Shared applications
+    - name: apps
+      fsname: apps
+      mountPath: /apps
+      options: "ro,noatime"
+      storageClass:
+        create: true
+        reclaimPolicy: Retain
+
+# Storage classes
+storageClasses:
+  # Fast NVMe storage for job scratch
+  nvmeScratch:
+    enabled: true
+    name: "nvme-scratch"
+    provisioner: "kubernetes.io/no-provisioner"
+    volumeBindingMode: WaitForFirstConsumer
+    reclaimPolicy: Delete
+
+  # Default persistent storage
+  default:
+    enabled: false
+    name: "slunk-default"
+    provisioner: ""
+    parameters: {}
+
+# PersistentVolumes for Lustre
+persistentVolumes:
+  # Create static PVs for Lustre mounts
+  enabled: true
+
+# Node local storage
+nodeLocal:
+  # Local scratch on NVMe
+  scratch:
+    enabled: true
+    path: /scratch
+    size: "1Ti"
+
+# CSI driver configuration
+csiDriver:
+  # Lustre CSI driver
+  lustre:
+    enabled: true
+    image:
+      repository: registry.ddn.com/ddn/lustre-csi
+      tag: "v0.10.0"
+      pullPolicy: IfNotPresent
+
+# Node selector for storage components
+nodeSelector: {}
+
+# Tolerations
+tolerations:
+  - key: "nvidia.com/gpu"
+    operator: "Exists"
+    effect: "NoSchedule"

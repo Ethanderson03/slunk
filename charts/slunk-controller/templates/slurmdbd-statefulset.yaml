@@ -1,0 +1,143 @@
+{{- if .Values.slurmdbd.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmdbd
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmdbd
+spec:
+  replicas: {{ .Values.slurmdbd.replicas }}
+  serviceName: {{ include "slunk-controller.fullname" . }}-slurmdbd-headless
+  selector:
+    matchLabels:
+      {{- include "slunk-controller.slurmdbd.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmaps.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "slunk-controller.slurmdbd.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "slunk-controller.serviceAccountName" . }}
+      {{- if .Values.priorityClassName }}
+      priorityClassName: {{ .Values.priorityClassName }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: slurmdbd
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          image: "{{ .Values.slurmdbd.image.repository }}:{{ .Values.slurmdbd.image.tag }}"
+          imagePullPolicy: {{ .Values.slurmdbd.image.pullPolicy }}
+          command:
+            - /usr/local/bin/entrypoint.sh
+          args:
+            - slurmdbd
+            - -D
+            - -vvv
+          env:
+            - name: CLUSTER_NAME
+              value: {{ .Values.cluster.name | quote }}
+            - name: DB_HOST
+              value: {{ .Values.slurmdbd.database.host | quote }}
+            - name: DB_PORT
+              value: {{ .Values.slurmdbd.database.port | quote }}
+            - name: DB_NAME
+              value: {{ .Values.slurmdbd.database.name | quote }}
+            - name: DB_USER
+              value: {{ .Values.slurmdbd.database.user | quote }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "slunk-controller.dbSecretName" . }}
+                  key: {{ .Values.slurmdbd.database.passwordKey }}
+            {{- range .Values.slurmdbd.extraEnvVars }}
+            - name: {{ .name }}
+              value: {{ .value | quote }}
+            {{- end }}
+          ports:
+            - name: slurmdbd
+              containerPort: 6819
+              protocol: TCP
+          volumeMounts:
+            - name: slurmdbd-config
+              mountPath: /etc/slurm/slurmdbd.conf
+              subPath: slurmdbd.conf
+            - name: munge-key
+              mountPath: /secrets
+              readOnly: true
+            - name: jwt-key
+              mountPath: /secrets/jwt
+              readOnly: true
+            - name: state
+              mountPath: /var/spool/slurmdbd
+            - name: munge-socket
+              mountPath: /run/munge
+          livenessProbe:
+            exec:
+              command:
+                - /usr/local/bin/healthcheck.sh
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            tcpSocket:
+              port: 6819
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.slurmdbd.resources | nindent 12 }}
+      volumes:
+        - name: slurmdbd-config
+          configMap:
+            name: {{ include "slunk-controller.fullname" . }}-config
+        - name: munge-key
+          secret:
+            secretName: {{ include "slunk-controller.mungeSecretName" . }}
+            defaultMode: 0400
+        - name: jwt-key
+          secret:
+            secretName: {{ include "slunk-controller.jwtSecretName" . }}
+            defaultMode: 0400
+        - name: munge-socket
+          hostPath:
+            path: /run/munge
+            type: DirectoryOrCreate
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if .Values.slurmdbd.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: state
+      spec:
+        accessModes:
+          {{- toYaml .Values.slurmdbd.persistence.accessModes | nindent 10 }}
+        {{- if .Values.slurmdbd.persistence.storageClass }}
+        storageClassName: {{ .Values.slurmdbd.persistence.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.slurmdbd.persistence.size | quote }}
+  {{- end }}
+{{- end }}

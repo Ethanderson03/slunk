@@ -1,0 +1,19 @@
+apiVersion: v2
+name: slunk-storage
+description: Slunk Storage - Lustre CSI and storage configuration for HPC
+type: application
+version: 0.1.0
+appVersion: "1.0"
+keywords:
+  - slurm
+  - lustre
+  - storage
+  - csi
+  - hpc
+  - kubernetes
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk/slunk
+sources:
+  - https://github.com/slunk/slunk
+dependencies: []

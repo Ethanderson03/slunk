@@ -1,0 +1,141 @@
+{{- if .Values.prometheus.rules.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "slunk-monitoring.fullname" . }}-slurm
+  labels:
+    {{- include "slunk-monitoring.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: slunk.slurm
+      rules:
+        # Cluster alerts
+        - alert: SlurmControllerDown
+          expr: up{job="slurmctld"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Slurm controller is down"
+            description: "slurmctld has been down for more than 5 minutes"
+
+        - alert: SlurmDatabaseDown
+          expr: up{job="slurmdbd"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Slurm database daemon is down"
+            description: "slurmdbd has been down for more than 5 minutes"
+
+        - alert: SlurmNodeDown
+          expr: slurm_node_state{state="down"} > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Slurm node is down"
+            description: "Node {{ $labels.node }} has been down for more than 10 minutes"
+
+        - alert: SlurmNodeDrained
+          expr: slurm_node_state{state="drained"} > 0
+          for: 30m
+          labels:
+            severity: info
+          annotations:
+            summary: "Slurm node is drained"
+            description: "Node {{ $labels.node }} has been drained for more than 30 minutes"
+
+        # Job alerts
+        - alert: SlurmJobsQueued
+          expr: slurm_jobs_pending > 100
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "High number of pending jobs"
+            description: "More than 100 jobs have been pending for over 1 hour"
+
+        - alert: SlurmJobFailed
+          expr: increase(slurm_jobs_failed_total[1h]) > 10
+          labels:
+            severity: warning
+          annotations:
+            summary: "Multiple job failures"
+            description: "More than 10 jobs have failed in the last hour"
+
+    - name: slunk.gpu
+      rules:
+        # GPU alerts
+        - alert: GPUHighTemperature
+          expr: DCGM_FI_DEV_GPU_TEMP > 85
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "GPU temperature is high"
+            description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} is at {{ $value }}°C"
+
+        - alert: GPUCriticalTemperature
+          expr: DCGM_FI_DEV_GPU_TEMP > 90
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "GPU temperature is critical"
+            description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} is at {{ $value }}°C"
+
+        - alert: GPUMemoryExhausted
+          expr: (DCGM_FI_DEV_FB_USED / (DCGM_FI_DEV_FB_USED + DCGM_FI_DEV_FB_FREE)) > 0.95
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "GPU memory almost exhausted"
+            description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} has less than 5% memory available"
+
+        - alert: GPUECCErrors
+          expr: increase(DCGM_FI_DEV_ECC_DBE_VOL_TOTAL[1h]) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "GPU ECC double-bit errors detected"
+            description: "GPU {{ $labels.gpu }} on {{ $labels.instance }} has uncorrectable ECC errors"
+
+        - alert: GPUNVLinkErrors
+          expr: increase(DCGM_FI_DEV_NVLINK_BANDWIDTH_TOTAL[5m]) == 0 and DCGM_FI_DEV_GPU_UTIL > 50
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "NVLink appears inactive"
+            description: "GPU {{ $labels.gpu }} has no NVLink traffic despite high utilization"
+
+    - name: slunk.infiniband
+      rules:
+        # InfiniBand alerts
+        - alert: InfiniBandPortDown
+          expr: ib_port_state != 4
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "InfiniBand port is down"
+            description: "IB port {{ $labels.port }} on {{ $labels.instance }} is not active"
+
+        - alert: InfiniBandErrors
+          expr: increase(ib_port_rcv_errors_total[5m]) > 10
+          labels:
+            severity: warning
+          annotations:
+            summary: "InfiniBand receive errors detected"
+            description: "IB port {{ $labels.port }} on {{ $labels.instance }} has receive errors"
+
+        - alert: InfiniBandSymbolErrors
+          expr: increase(ib_port_symbol_errors_total[5m]) > 10
+          labels:
+            severity: warning
+          annotations:
+            summary: "InfiniBand symbol errors detected"
+            description: "IB port {{ $labels.port }} on {{ $labels.instance }} has symbol errors"
+{{- end }}

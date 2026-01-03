@@ -1,0 +1,116 @@
+# Slunk Auth Chart Values
+
+# Munge configuration
+munge:
+  # Enable munge authentication
+  enabled: true
+
+  # Container image
+  image:
+    repository: slunk/munge
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  # Munge key configuration
+  key:
+    # Use existing secret for munge key
+    existingSecret: ""
+    # Secret key name
+    secretKey: "munge.key"
+    # Generate a new key if not provided (only for testing!)
+    generate: false
+
+  # Resource requests/limits
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+  # Node selector for munge pods
+  nodeSelector: {}
+
+  # Tolerations
+  tolerations: []
+
+  # Pod security context
+  securityContext:
+    runAsUser: 1002
+    runAsGroup: 1002
+    fsGroup: 1002
+
+  # Liveness probe
+  livenessProbe:
+    exec:
+      command:
+        - /bin/sh
+        - -c
+        - "munge -n | unmunge"
+    initialDelaySeconds: 10
+    periodSeconds: 30
+    timeoutSeconds: 5
+
+  # Readiness probe
+  readinessProbe:
+    exec:
+      command:
+        - /bin/sh
+        - -c
+        - "munge -n | unmunge"
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+
+# JWT configuration for REST API
+jwt:
+  # Enable JWT authentication
+  enabled: true
+
+  # JWT key configuration
+  key:
+    # Use existing secret for JWT key
+    existingSecret: ""
+    # Secret key name
+    secretKey: "jwt.key"
+    # Generate a new key if not provided
+    generate: true
+    # Key algorithm (HS256 recommended for Slurm)
+    algorithm: "HS256"
+
+  # Token expiration (seconds)
+  tokenExpiration: 3600
+
+  # Token issuer
+  issuer: "slunk"
+
+# Secret name prefix
+secretNamePrefix: "slunk-auth"
+
+# Service account
+serviceAccount:
+  # Create a service account
+  create: true
+  # Service account name
+  name: ""
+  # Annotations for the service account
+  annotations: {}
+
+# Pod annotations
+podAnnotations: {}
+
+# Pod labels
+podLabels: {}
+
+# Image pull secrets
+imagePullSecrets: []
+
+# Priority class name
+priorityClassName: ""
+
+# Update strategy for DaemonSet
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1

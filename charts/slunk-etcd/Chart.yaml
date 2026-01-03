@@ -1,0 +1,17 @@
+apiVersion: v2
+name: slunk-etcd
+description: Slunk etcd - Distributed key-value store for Slurm state
+type: application
+version: 0.1.0
+appVersion: "3.5"
+keywords:
+  - slurm
+  - etcd
+  - state
+  - kubernetes
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk/slunk
+sources:
+  - https://github.com/slunk/slunk
+dependencies: []

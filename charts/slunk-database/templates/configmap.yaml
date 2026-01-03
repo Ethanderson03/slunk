@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "slunk-database.fullname" . }}-config
+  labels:
+    {{- include "slunk-database.labels" . | nindent 4 }}
+data:
+  my.cnf: |
+    {{- .Values.mariadb.primary.configuration | nindent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "slunk-database.fullname" . }}-init
+  labels:
+    {{- include "slunk-database.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.mariadb.initdbScripts }}
+  {{ $key }}: |
+    {{- $value | nindent 4 }}
+  {{- end }}

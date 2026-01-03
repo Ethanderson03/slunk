@@ -1,0 +1,84 @@
+# Example: Distributed PyTorch Training Job
+# Submit with: kubectl apply -f pytorch-distributed.yaml
+
+apiVersion: slunk.io/v1alpha1
+kind: SlurmJob
+metadata:
+  name: pytorch-training
+  namespace: slunk
+spec:
+  # Reference the Slunk cluster
+  clusterRef:
+    name: slunk
+
+  # Job configuration
+  name: "pytorch-distributed-training"
+  partition: "gpu"
+  nodes: 4
+  gpusPerNode: 8
+  tasksPerNode: 8
+  cpusPerTask: 16
+  time: "24:00:00"
+  exclusiveNodes: true
+
+  # Environment variables
+  env:
+    - name: MASTER_ADDR
+      value: "$(hostname -s)"
+    - name: MASTER_PORT
+      value: "29500"
+    - name: NCCL_DEBUG
+      value: "WARN"
+
+  # Working directory
+  workingDir: "/scratch/jobs/${SLURM_JOB_ID}"
+
+  # Output files
+  output: "/scratch/jobs/%j/output.log"
+  error: "/scratch/jobs/%j/error.log"
+
+  # Job script
+  script: |
+    #!/bin/bash
+    #SBATCH --job-name=pytorch-distributed-training
+
+    # Load environment
+    source /etc/slurm/nccl.conf
+
+    # Create job directory
+    mkdir -p /scratch/jobs/${SLURM_JOB_ID}
+    cd /scratch/jobs/${SLURM_JOB_ID}
+
+    # Print job info
+    echo "Job ID: ${SLURM_JOB_ID}"
+    echo "Nodes: ${SLURM_JOB_NODELIST}"
+    echo "GPUs per node: ${SLURM_GPUS_PER_NODE}"
+    echo "Tasks: ${SLURM_NTASKS}"
+
+    # Verify GPU access
+    nvidia-smi
+
+    # Set up distributed training environment
+    export WORLD_SIZE=$((SLURM_NNODES * SLURM_GPUS_PER_NODE))
+    export RANK=${SLURM_PROCID}
+    export LOCAL_RANK=${SLURM_LOCALID}
+
+    # Run training
+    srun --ntasks-per-node=${SLURM_GPUS_PER_NODE} \
+         --cpus-per-task=${SLURM_CPUS_PER_TASK} \
+         python -m torch.distributed.run \
+           --nproc_per_node=${SLURM_GPUS_PER_NODE} \
+           --nnodes=${SLURM_NNODES} \
+           --node_rank=${SLURM_NODEID} \
+           --master_addr=${MASTER_ADDR} \
+           --master_port=${MASTER_PORT} \
+           train.py \
+             --model gpt2-xl \
+             --batch-size 32 \
+             --epochs 100 \
+             --lr 0.0001
+
+    echo "Training complete"
+
+  # Cleanup after 7 days
+  ttlSecondsAfterFinished: 604800

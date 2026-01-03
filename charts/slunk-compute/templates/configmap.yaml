@@ -1,0 +1,155 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "slunk-compute.fullname" . }}-config
+  labels:
+    {{- include "slunk-compute.labels" . | nindent 4 }}
+data:
+  # Slurm configuration (synced from controller via configless)
+  slurm.conf: |
+    # This file is for reference only
+    # slurmd uses configless mode to get config from slurmctld
+    # SlurmctldParameters=enable_configless
+
+  gres.conf: |
+    #
+    # gres.conf - GPU Configuration
+    #
+    AutoDetect=nvml
+
+  cgroup.conf: |
+    #
+    # cgroup.conf - Cgroup Configuration
+    #
+    CgroupPlugin=autodetect
+    ConstrainCores=yes
+    ConstrainRAMSpace=yes
+    ConstrainSwapSpace=yes
+    ConstrainDevices=yes
+    AllowedRAMSpace=100
+    AllowedSwapSpace=0
+
+  # NCCL configuration
+  nccl.conf: |
+    {{- if .Values.gpu.nccl.enabled }}
+    # NCCL Configuration for multi-GPU training
+    export NCCL_IB_DISABLE={{ .Values.gpu.nccl.ibDisable }}
+    export NCCL_NET_GDR_LEVEL={{ .Values.gpu.nccl.netGdrLevel }}
+    export NCCL_P2P_LEVEL={{ .Values.gpu.nccl.p2pLevel }}
+    export NCCL_DEBUG=WARN
+    export NCCL_TOPO_DETECT=1
+    export NCCL_NVLS_ENABLE=1
+    {{- end }}
+
+  prolog.sh: |
+    {{- if .Values.scripts.prolog }}
+    {{ .Values.scripts.prolog | nindent 4 }}
+    {{- else }}
+    #!/bin/bash
+    # Slunk Job Prolog
+    set -e
+    LOG="/var/log/slurm/prolog.log"
+    echo "[$(date)] Prolog for job ${SLURM_JOB_ID}" >> "$LOG"
+
+    # Source NCCL configuration
+    if [ -f /etc/slurm/nccl.conf ]; then
+      source /etc/slurm/nccl.conf
+    fi
+
+    # GPU setup
+    if command -v nvidia-smi &> /dev/null; then
+      nvidia-smi -rac 2>/dev/null || true
+      nvidia-smi -pm 1 2>/dev/null || true
+    fi
+
+    exit 0
+    {{- end }}
+
+  epilog.sh: |
+    {{- if .Values.scripts.epilog }}
+    {{ .Values.scripts.epilog | nindent 4 }}
+    {{- else }}
+    #!/bin/bash
+    # Slunk Job Epilog
+    set -e
+    LOG="/var/log/slurm/epilog.log"
+    echo "[$(date)] Epilog for job ${SLURM_JOB_ID}" >> "$LOG"
+
+    # GPU cleanup
+    if command -v nvidia-smi &> /dev/null; then
+      # Check for orphaned GPU processes
+      GPU_PROCS=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader 2>/dev/null || echo "")
+      for pid in $GPU_PROCS; do
+        kill -9 "$pid" 2>/dev/null || true
+      done
+      nvidia-smi -rac 2>/dev/null || true
+    fi
+
+    # Cleanup job scratch
+    if [ -d "/scratch/jobs/${SLURM_JOB_ID}" ]; then
+      rm -rf "/scratch/jobs/${SLURM_JOB_ID}"
+    fi
+
+    exit 0
+    {{- end }}
+
+  health-check.sh: |
+    {{- if .Values.scripts.healthCheck }}
+    {{ .Values.scripts.healthCheck | nindent 4 }}
+    {{- else }}
+    #!/bin/bash
+    # Slunk Node Health Check
+    set -e
+
+    FAILURES=0
+
+    # Check munge
+    if ! munge -n 2>/dev/null | unmunge 2>/dev/null; then
+      echo "ERROR: Munge check failed"
+      ((FAILURES++))
+    fi
+
+    # Check GPUs
+    {{- if .Values.gpu.enabled }}
+    if command -v nvidia-smi &> /dev/null; then
+      if ! nvidia-smi &> /dev/null; then
+        echo "ERROR: GPU check failed"
+        ((FAILURES++))
+      fi
+
+      # Check expected GPU count
+      EXPECTED={{ .Values.gpu.expectedCount }}
+      ACTUAL=$(nvidia-smi -L 2>/dev/null | wc -l)
+      if [ "$ACTUAL" -lt "$EXPECTED" ]; then
+        echo "ERROR: Expected $EXPECTED GPUs, found $ACTUAL"
+        ((FAILURES++))
+      fi
+
+      # Check for ECC errors
+      ECC_ERRORS=$(nvidia-smi --query-gpu=ecc.errors.uncorrected.volatile.total --format=csv,noheader 2>/dev/null || echo "0")
+      for err in $ECC_ERRORS; do
+        if [ "$err" != "0" ] && [ "$err" != "N/A" ] && [ -n "$err" ]; then
+          echo "WARN: Uncorrected ECC errors detected"
+        fi
+      done
+    fi
+    {{- end }}
+
+    # Check InfiniBand if present
+    if [ -d /sys/class/infiniband ]; then
+      for dev in /sys/class/infiniband/*; do
+        if [ -d "$dev" ]; then
+          state=$(cat "${dev}/ports/1/state" 2>/dev/null || echo "unknown")
+          if [ "$state" != "4: ACTIVE" ]; then
+            echo "WARN: IB device $(basename $dev) not active"
+          fi
+        fi
+      done
+    fi
+
+    if [ "$FAILURES" -gt 0 ]; then
+      exit 1
+    fi
+
+    exit 0
+    {{- end }}

@@ -1,0 +1,114 @@
+{{- if .Values.munge.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "slunk-auth.fullname" . }}-munge
+  labels:
+    {{- include "slunk-auth.labels" . | nindent 4 }}
+    app.kubernetes.io/component: munge
+spec:
+  selector:
+    matchLabels:
+      {{- include "slunk-auth.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: munge
+  updateStrategy:
+    {{- toYaml .Values.updateStrategy | nindent 4 }}
+  template:
+    metadata:
+      annotations:
+        checksum/munge-secret: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "slunk-auth.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: munge
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "slunk-auth.serviceAccountName" . }}
+      {{- if .Values.priorityClassName }}
+      priorityClassName: {{ .Values.priorityClassName }}
+      {{- end }}
+      hostNetwork: false
+      hostPID: false
+      containers:
+        - name: munge
+          image: "{{ .Values.munge.image.repository }}:{{ .Values.munge.image.tag }}"
+          imagePullPolicy: {{ .Values.munge.image.pullPolicy }}
+          command:
+            - /usr/local/bin/entrypoint.sh
+          args:
+            - munged
+            - --foreground
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+          ports:
+            - name: munge
+              containerPort: 32767
+              protocol: TCP
+          volumeMounts:
+            - name: munge-key
+              mountPath: /secrets
+              readOnly: true
+            - name: munge-socket
+              mountPath: /run/munge
+            - name: munge-var
+              mountPath: /var/lib/munge
+            - name: munge-log
+              mountPath: /var/log/munge
+          {{- with .Values.munge.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.munge.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.munge.resources | nindent 12 }}
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            privileged: false
+            capabilities:
+              add:
+                - SETUID
+                - SETGID
+              drop:
+                - ALL
+      volumes:
+        - name: munge-key
+          secret:
+            secretName: {{ include "slunk-auth.mungeSecretName" . }}
+            defaultMode: 0400
+            items:
+              - key: {{ .Values.munge.key.secretKey }}
+                path: munge.key
+        - name: munge-socket
+          hostPath:
+            path: /run/munge
+            type: DirectoryOrCreate
+        - name: munge-var
+          hostPath:
+            path: /var/lib/munge
+            type: DirectoryOrCreate
+        - name: munge-log
+          emptyDir: {}
+      {{- with .Values.munge.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.munge.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

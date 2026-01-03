@@ -1,0 +1,60 @@
+{{- if .Values.jwt.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "slunk-auth.fullname" . }}-jwt-config
+  labels:
+    {{- include "slunk-auth.labels" . | nindent 4 }}
+    app.kubernetes.io/component: jwt
+data:
+  # JWT configuration for Slurm REST API
+  jwt.conf: |
+    # JWT Configuration
+    # This file is sourced by Slurm components
+
+    # JWT key location
+    JWT_KEY_FILE=/var/spool/slurm/jwt_hs256.key
+
+    # Token expiration (seconds)
+    JWT_TOKEN_EXPIRATION={{ .Values.jwt.tokenExpiration }}
+
+    # Issuer
+    JWT_ISSUER={{ .Values.jwt.issuer }}
+
+    # Algorithm
+    JWT_ALGORITHM={{ .Values.jwt.key.algorithm }}
+
+  # Script to generate JWT tokens
+  generate-token.sh: |
+    #!/bin/bash
+    # Generate a JWT token for Slurm REST API access
+    #
+    # Usage: generate-token.sh <username> [expiration_seconds]
+
+    set -e
+
+    USERNAME="${1:-$(whoami)}"
+    EXPIRATION="${2:-{{ .Values.jwt.tokenExpiration }}}"
+    KEY_FILE="${JWT_KEY_FILE:-/var/spool/slurm/jwt_hs256.key}"
+
+    if [ ! -f "$KEY_FILE" ]; then
+        echo "ERROR: JWT key file not found: $KEY_FILE" >&2
+        exit 1
+    fi
+
+    # Get current timestamp
+    NOW=$(date +%s)
+    EXP=$((NOW + EXPIRATION))
+
+    # Create JWT header
+    HEADER=$(echo -n '{"alg":"HS256","typ":"JWT"}' | base64 -w0 | tr '+/' '-_' | tr -d '=')
+
+    # Create JWT payload
+    PAYLOAD=$(echo -n "{\"sun\":\"${USERNAME}\",\"iat\":${NOW},\"exp\":${EXP}}" | base64 -w0 | tr '+/' '-_' | tr -d '=')
+
+    # Create signature
+    SIGNATURE=$(echo -n "${HEADER}.${PAYLOAD}" | openssl dgst -sha256 -hmac "$(cat $KEY_FILE)" -binary | base64 -w0 | tr '+/' '-_' | tr -d '=')
+
+    # Output token
+    echo "${HEADER}.${PAYLOAD}.${SIGNATURE}"
+{{- end }}

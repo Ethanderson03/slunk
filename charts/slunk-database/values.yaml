@@ -1,0 +1,153 @@
+# Slunk Database Chart Values
+
+# MariaDB configuration
+mariadb:
+  # Container image
+  image:
+    repository: mariadb
+    tag: "11.2"
+    pullPolicy: IfNotPresent
+
+  # Database credentials
+  auth:
+    # Root password (required)
+    rootPassword: ""
+    # Use existing secret for passwords
+    existingSecret: ""
+    # Secret keys
+    rootPasswordKey: "root-password"
+    # Slurm database user
+    database: "slurm_acct_db"
+    username: "slurm"
+    password: ""
+    passwordKey: "password"
+
+  # Primary server configuration
+  primary:
+    # Number of replicas (1 for single, use replication for HA)
+    replicas: 1
+
+    # Persistence
+    persistence:
+      enabled: true
+      storageClass: ""
+      accessModes:
+        - ReadWriteOnce
+      size: 50Gi
+      annotations: {}
+
+    # Resource requests/limits
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: 2000m
+        memory: 4Gi
+
+    # Extra configuration
+    configuration: |
+      [mysqld]
+      skip-name-resolve
+      explicit_defaults_for_timestamp
+      basedir=/opt/bitnami/mariadb
+      datadir=/bitnami/mariadb/data
+      plugin_dir=/opt/bitnami/mariadb/plugin
+      port=3306
+      socket=/opt/bitnami/mariadb/tmp/mysql.sock
+      tmpdir=/opt/bitnami/mariadb/tmp
+      max_allowed_packet=256M
+      bind-address=0.0.0.0
+      pid-file=/opt/bitnami/mariadb/tmp/mysqld.pid
+      log-error=/opt/bitnami/mariadb/logs/mysqld.log
+      character-set-server=utf8mb4
+      collation-server=utf8mb4_unicode_ci
+      slow_query_log=1
+      slow_query_log_file=/opt/bitnami/mariadb/logs/slow.log
+      long_query_time=5
+      # InnoDB settings
+      innodb_buffer_pool_size=1G
+      innodb_log_file_size=256M
+      innodb_flush_log_at_trx_commit=2
+      innodb_flush_method=O_DIRECT
+      innodb_file_per_table=1
+      # Connection settings
+      max_connections=500
+      wait_timeout=28800
+      interactive_timeout=28800
+
+  # Replication configuration (for HA)
+  replication:
+    enabled: false
+    replicas: 1
+
+  # Init scripts
+  initdbScripts:
+    create_slurm_db.sql: |
+      -- Create Slurm accounting database and user
+      CREATE DATABASE IF NOT EXISTS slurm_acct_db;
+      CREATE USER IF NOT EXISTS 'slurm'@'%' IDENTIFIED BY '{{ .Values.mariadb.auth.password }}';
+      GRANT ALL PRIVILEGES ON slurm_acct_db.* TO 'slurm'@'%';
+      FLUSH PRIVILEGES;
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 3306
+  annotations: {}
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Pod annotations
+podAnnotations: {}
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity: {}
+
+# Pod security context
+podSecurityContext:
+  fsGroup: 1001
+
+# Container security context
+securityContext:
+  runAsUser: 1001
+  runAsNonRoot: true
+
+# Metrics (for Prometheus)
+metrics:
+  enabled: false
+  image:
+    repository: prom/mysqld-exporter
+    tag: "v0.15.0"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+
+# Backup configuration
+backup:
+  enabled: false
+  schedule: "0 2 * * *"
+  retention: 7
+  s3:
+    enabled: false
+    bucket: ""
+    endpoint: ""
+    accessKey: ""
+    secretKey: ""

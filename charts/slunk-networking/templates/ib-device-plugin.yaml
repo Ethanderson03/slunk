@@ -1,0 +1,77 @@
+{{- if and .Values.infiniband.enabled .Values.infiniband.devicePlugin.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "slunk-networking.fullname" . }}-rdma-config
+  labels:
+    {{- include "slunk-networking.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {
+      "configList": [
+        {{- range $i, $resource := .Values.infiniband.devicePlugin.config.resources }}
+        {{- if $i }},{{ end }}
+        {
+          "resourceName": {{ $resource.resourceName | quote }},
+          "rdmaHcaMax": {{ $resource.rdmaHcaMax }},
+          "devices": {{ $resource.devices | toJson }}
+        }
+        {{- end }}
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "slunk-networking.fullname" . }}-rdma-device-plugin
+  labels:
+    {{- include "slunk-networking.labels" . | nindent 4 }}
+    app.kubernetes.io/component: rdma-device-plugin
+spec:
+  selector:
+    matchLabels:
+      {{- include "slunk-networking.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: rdma-device-plugin
+  template:
+    metadata:
+      labels:
+        {{- include "slunk-networking.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: rdma-device-plugin
+    spec:
+      hostNetwork: true
+      priorityClassName: system-node-critical
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: rdma-shared-dp
+          image: "{{ .Values.infiniband.devicePlugin.image.repository }}:{{ .Values.infiniband.devicePlugin.image.tag }}"
+          imagePullPolicy: {{ .Values.infiniband.devicePlugin.image.pullPolicy }}
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: device-plugin
+              mountPath: /var/lib/kubelet/device-plugins
+            - name: config
+              mountPath: /k8s-rdma-shared-dev-plugin
+            - name: devinfiniband
+              mountPath: /dev/infiniband
+      volumes:
+        - name: device-plugin
+          hostPath:
+            path: /var/lib/kubelet/device-plugins
+        - name: config
+          configMap:
+            name: {{ include "slunk-networking.fullname" . }}-rdma-config
+            items:
+              - key: config.json
+                path: config.json
+        - name: devinfiniband
+          hostPath:
+            path: /dev/infiniband
+{{- end }}

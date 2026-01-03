@@ -1,0 +1,103 @@
+#
+# slurmdbd.conf - Slunk Slurm Database Daemon Configuration
+# Auto-generated template - do not edit directly
+#
+
+#
+# AUTHENTICATION
+#
+AuthType=auth/munge
+AuthInfo=/run/munge/munge.socket.2
+
+# JWT for REST API
+AuthAltTypes=auth/jwt
+AuthAltParameters=jwt_key=/var/spool/slurmdbd/jwt_hs256.key
+
+#
+# DATABASE DAEMON
+#
+DbdHost=${SLURMDBD_HOST:-slurmdbd}
+DbdBackupHost=${SLURMDBD_BACKUP_HOST:-}
+DbdPort=${SLURMDBD_PORT:-6819}
+
+SlurmUser=slurm
+
+#
+# LOGGING
+#
+LogFile=/var/log/slurm/slurmdbd.log
+DebugLevel=${SLURMDBD_DEBUG:-info}
+DebugFlags=${SLURMDBD_DEBUG_FLAGS:-}
+
+PidFile=/var/run/slurmdbd/slurmdbd.pid
+
+#
+# DATABASE CONNECTION
+#
+StorageType=accounting_storage/mysql
+StorageHost=${DB_HOST:-mariadb}
+StoragePort=${DB_PORT:-3306}
+StorageUser=${DB_USER:-slurm}
+StoragePass=${DB_PASSWORD:-slurmdbpass}
+StorageLoc=${DB_NAME:-slurm_acct_db}
+
+# Connection pool
+DbdConnectionPool=${DBD_CONNECTION_POOL:-1}
+
+#
+# MESSAGE AGGREGATION
+#
+MessageTimeout=${MESSAGE_TIMEOUT:-300}
+
+#
+# ARCHIVE CONFIGURATION
+#
+ArchiveEvents=${ARCHIVE_EVENTS:-yes}
+ArchiveJobs=${ARCHIVE_JOBS:-yes}
+ArchiveResvs=${ARCHIVE_RESVS:-yes}
+ArchiveSteps=${ARCHIVE_STEPS:-no}
+ArchiveSuspend=${ARCHIVE_SUSPEND:-no}
+ArchiveTXN=${ARCHIVE_TXN:-no}
+ArchiveUsage=${ARCHIVE_USAGE:-no}
+
+ArchiveDir=${ARCHIVE_DIR:-/var/spool/slurmdbd/archive}
+ArchiveScript=${ARCHIVE_SCRIPT:-}
+
+#
+# PURGE CONFIGURATION
+# How long to keep data before purging
+#
+PurgeEventAfter=${PURGE_EVENTS:-12months}
+PurgeJobAfter=${PURGE_JOBS:-24months}
+PurgeResvAfter=${PURGE_RESVS:-2months}
+PurgeStepAfter=${PURGE_STEPS:-2months}
+PurgeSuspendAfter=${PURGE_SUSPEND:-1month}
+PurgeTXNAfter=${PURGE_TXN:-12months}
+PurgeUsageAfter=${PURGE_USAGE:-24months}
+
+#
+# TRACKING
+#
+TrackWCKey=${TRACK_WCKEY:-no}
+TrackSlurmctldDown=${TRACK_SLURMCTLD_DOWN:-yes}
+
+#
+# FEDERATION (optional)
+#
+${FEDERATION_CONFIG:-# Federation not configured}
+
+#
+# PRIVATE DATA
+# What data to hide from non-privileged users
+#
+PrivateData=${PRIVATE_DATA:-accounts,events,jobs,reservations,usage,users}
+
+#
+# COMMIT DELAY (performance tuning)
+#
+CommitDelay=${COMMIT_DELAY:-1}
+
+#
+# PARAMETERS
+#
+Parameters=${SLURMDBD_PARAMS:-}

@@ -1,0 +1,67 @@
+{{- if .Values.lustre.enabled }}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "slunk-storage.fullname" . }}-lustre-client
+  labels:
+    {{- include "slunk-storage.labels" . | nindent 4 }}
+    app.kubernetes.io/component: lustre-client
+spec:
+  selector:
+    matchLabels:
+      {{- include "slunk-storage.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: lustre-client
+  template:
+    metadata:
+      labels:
+        {{- include "slunk-storage.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: lustre-client
+    spec:
+      hostNetwork: true
+      hostPID: true
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: lustre-client
+          image: "{{ .Values.lustre.client.image.repository }}:{{ .Values.lustre.client.image.tag }}"
+          imagePullPolicy: {{ .Values.lustre.client.image.pullPolicy }}
+          securityContext:
+            privileged: true
+          command:
+            - /bin/bash
+            - -c
+            - |
+              # Load Lustre kernel module
+              modprobe lustre || true
+
+              # Mount Lustre filesystems
+              {{- range .Values.lustre.filesystems }}
+              mkdir -p {{ .mountPath }}
+              mount -t lustre {{ $.Values.lustre.mgs.address }}@tcp:/{{ .fsname }} {{ .mountPath }} -o {{ .options }} || true
+              {{- end }}
+
+              # Keep container running
+              sleep infinity
+          volumeMounts:
+            - name: host-root
+              mountPath: /host
+              mountPropagation: Bidirectional
+            - name: modules
+              mountPath: /lib/modules
+              readOnly: true
+          resources:
+            {{- toYaml .Values.lustre.client.resources | nindent 12 }}
+      volumes:
+        - name: host-root
+          hostPath:
+            path: /
+        - name: modules
+          hostPath:
+            path: /lib/modules
+{{- end }}

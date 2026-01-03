@@ -1,0 +1,165 @@
+# Slunk Compute Chart Values
+
+# slurmd configuration
+slurmd:
+  # Container image
+  image:
+    repository: slunk/slurmd
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  # Resource requests/limits (per node)
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+
+  # Extra environment variables
+  extraEnvVars: []
+
+  # Extra arguments
+  extraArgs: []
+
+  # Extra volumes
+  extraVolumes: []
+
+  # Extra volume mounts
+  extraVolumeMounts: []
+
+# GPU configuration
+gpu:
+  # Enable GPU support
+  enabled: true
+
+  # GPU node selector
+  nodeSelector:
+    nvidia.com/gpu.present: "true"
+
+  # Expected GPUs per node (for validation)
+  expectedCount: 8
+
+  # GPU types supported
+  types:
+    - h100
+    - b200
+
+  # MIG configuration
+  mig:
+    enabled: false
+    profile: ""
+
+  # NCCL configuration
+  nccl:
+    enabled: true
+    ibDisable: 0
+    netGdrLevel: 5
+    p2pLevel: "NVL"
+
+# Cluster configuration
+cluster:
+  name: "slunk"
+  # slurmctld service endpoint
+  slurmctldHost: ""
+  slurmctldPort: 6817
+
+# Authentication
+auth:
+  # Munge secret name
+  mungeSecret: ""
+  mungeSecretKey: "munge.key"
+
+# Node configuration
+node:
+  # Labels to add to Slurm nodes
+  labels: {}
+
+  # Features to advertise
+  features: []
+
+  # Memory reservation for system (MB)
+  reservedMemory: 8192
+
+  # Weight for scheduling
+  weight: 1
+
+# Health check
+healthCheck:
+  # Enable periodic health checks
+  enabled: true
+  interval: 600
+  program: "/etc/slurm/health-check.sh"
+
+# Update strategy
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 1
+
+# Node selector for slurmd pods
+nodeSelector: {}
+
+# Tolerations
+tolerations:
+  - key: "nvidia.com/gpu"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# Pod annotations
+podAnnotations: {}
+
+# Pod labels
+podLabels: {}
+
+# Image pull secrets
+imagePullSecrets: []
+
+# Priority class
+priorityClassName: "system-node-critical"
+
+# Host networking (required for Slurm)
+hostNetwork: true
+
+# Host PID namespace
+hostPID: true
+
+# Security context
+securityContext:
+  privileged: true
+
+# ConfigMap for scripts
+scripts:
+  # Custom prolog script
+  prolog: ""
+  # Custom epilog script
+  epilog: ""
+  # Custom health check script
+  healthCheck: ""
+
+# Storage mounts
+storage:
+  # Local scratch
+  scratch:
+    enabled: true
+    hostPath: /scratch
+    mountPath: /scratch
+
+  # Shared home
+  home:
+    enabled: false
+    hostPath: ""
+    mountPath: /home
+
+  # Shared applications
+  apps:
+    enabled: false
+    hostPath: ""
+    mountPath: /apps

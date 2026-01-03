@@ -1,0 +1,19 @@
+apiVersion: v2
+name: slunk-networking
+description: Slunk Networking - InfiniBand and Multus CNI for HPC networking
+type: application
+version: 0.1.0
+appVersion: "1.0"
+keywords:
+  - slurm
+  - infiniband
+  - multus
+  - rdma
+  - hpc
+  - kubernetes
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk/slunk
+sources:
+  - https://github.com/slunk/slunk
+dependencies: []

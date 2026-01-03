@@ -1,0 +1,55 @@
+apiVersion: v2
+name: slunk
+description: Slunk - Production-ready Slurm on Kubernetes for GPU clusters
+type: application
+version: 0.1.0
+appVersion: "24.05"
+keywords:
+  - slurm
+  - kubernetes
+  - hpc
+  - gpu
+  - h100
+  - b200
+  - infiniband
+  - machine-learning
+  - deep-learning
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk/slunk
+sources:
+  - https://github.com/slunk/slunk
+icon: https://github.com/slunk/slunk/raw/main/docs/logo.png
+dependencies:
+  - name: slunk-auth
+    version: "0.1.0"
+    repository: "file://../slunk-auth"
+    condition: auth.enabled
+  - name: slunk-database
+    version: "0.1.0"
+    repository: "file://../slunk-database"
+    condition: database.enabled
+  - name: slunk-etcd
+    version: "0.1.0"
+    repository: "file://../slunk-etcd"
+    condition: etcd.enabled
+  - name: slunk-controller
+    version: "0.1.0"
+    repository: "file://../slunk-controller"
+    condition: controller.enabled
+  - name: slunk-compute
+    version: "0.1.0"
+    repository: "file://../slunk-compute"
+    condition: compute.enabled
+  - name: slunk-networking
+    version: "0.1.0"
+    repository: "file://../slunk-networking"
+    condition: networking.enabled
+  - name: slunk-storage
+    version: "0.1.0"
+    repository: "file://../slunk-storage"
+    condition: storage.enabled
+  - name: slunk-monitoring
+    version: "0.1.0"
+    repository: "file://../slunk-monitoring"
+    condition: monitoring.enabled

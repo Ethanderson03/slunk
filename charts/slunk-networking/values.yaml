@@ -1,0 +1,113 @@
+# Slunk Networking Chart Values
+
+# InfiniBand configuration
+infiniband:
+  # Enable InfiniBand support
+  enabled: true
+
+  # OFED driver DaemonSet
+  driver:
+    enabled: true
+    image:
+      repository: mellanox/mofed
+      tag: "24.01-0.3.3.1"
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 500m
+        memory: 1Gi
+
+  # IB device plugin
+  devicePlugin:
+    enabled: true
+    image:
+      repository: mellanox/k8s-rdma-shared-dev-plugin
+      tag: "v1.4.0"
+      pullPolicy: IfNotPresent
+    config:
+      # Resources to expose
+      resources:
+        - resourceName: "rdma/hca_shared_devices_a"
+          rdmaHcaMax: 1000
+          devices:
+            - "mlx5_0"
+            - "mlx5_1"
+            - "mlx5_2"
+            - "mlx5_3"
+
+  # SR-IOV configuration
+  sriov:
+    enabled: false
+    vfsPerDevice: 8
+
+# Multus CNI configuration
+multus:
+  # Enable Multus
+  enabled: true
+
+  # Multus image
+  image:
+    repository: ghcr.io/k8snetworkplumbingwg/multus-cni
+    tag: "v4.0.2"
+    pullPolicy: IfNotPresent
+
+  # Network attachment definitions
+  networks:
+    # IPoIB network
+    ipoib:
+      enabled: true
+      name: "ipoib-network"
+      type: "ipoib"
+      master: "ib0"
+      ipam:
+        type: "whereabouts"
+        range: "10.200.0.0/16"
+
+    # RDMA network
+    rdma:
+      enabled: true
+      name: "rdma-network"
+      type: "rdma"
+
+# NCCL configuration
+nccl:
+  # Enable NCCL optimization
+  enabled: true
+
+  # IB HCA list
+  ibHcaList: "mlx5_0,mlx5_1,mlx5_2,mlx5_3"
+
+  # P2P settings
+  p2pDisable: 0
+  p2pLevel: "NVL"
+
+  # Network settings
+  ibDisable: 0
+  netGdrLevel: 5
+  netGdrRead: 1
+
+# Network policies
+networkPolicies:
+  # Enable network policies
+  enabled: false
+
+  # Allow ingress from Slurm components
+  allowSlurm: true
+
+# Node selector for networking components
+nodeSelector: {}
+
+# Tolerations
+tolerations:
+  - key: "nvidia.com/gpu"
+    operator: "Exists"
+    effect: "NoSchedule"
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}

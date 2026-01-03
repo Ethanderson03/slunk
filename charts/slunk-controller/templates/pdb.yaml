@@ -1,0 +1,31 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- if .Values.slurmctld.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmctld
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmctld
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "slunk-controller.slurmctld.selectorLabels" . | nindent 6 }}
+{{- end }}
+---
+{{- if .Values.slurmdbd.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "slunk-controller.fullname" . }}-slurmdbd
+  labels:
+    {{- include "slunk-controller.labels" . | nindent 4 }}
+    app.kubernetes.io/component: slurmdbd
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "slunk-controller.slurmdbd.selectorLabels" . | nindent 6 }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,233 @@
+# Slunk Controller Chart Values
+
+# Cluster configuration
+cluster:
+  name: "slunk"
+
+# slurmctld configuration
+slurmctld:
+  # Enable slurmctld
+  enabled: true
+
+  # Number of replicas (2+ for HA)
+  replicas: 2
+
+  # Container image
+  image:
+    repository: slunk/slurmctld
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  # Resource requests/limits
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+    limits:
+      cpu: 4000m
+      memory: 8Gi
+
+  # Persistence for state
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 10Gi
+    annotations: {}
+
+  # Extra environment variables
+  extraEnvVars: []
+
+  # Extra arguments
+  extraArgs: []
+
+  # Extra volumes
+  extraVolumes: []
+
+  # Extra volume mounts
+  extraVolumeMounts: []
+
+# slurmdbd configuration
+slurmdbd:
+  # Enable slurmdbd
+  enabled: true
+
+  # Number of replicas
+  replicas: 1
+
+  # Container image
+  image:
+    repository: slunk/slurmdbd
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  # Resource requests/limits
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+
+  # Persistence
+  persistence:
+    enabled: true
+    storageClass: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
+
+  # Database connection
+  database:
+    # Use external database service
+    host: ""
+    port: 3306
+    name: "slurm_acct_db"
+    user: "slurm"
+    # Password from secret
+    existingSecret: ""
+    passwordKey: "password"
+
+  # Extra environment variables
+  extraEnvVars: []
+
+# slurmrestd configuration
+slurmrestd:
+  # Enable REST API
+  enabled: true
+
+  # Number of replicas
+  replicas: 1
+
+  # Container image (uses slurmctld image)
+  image:
+    repository: slunk/slurmctld
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  # Resource requests/limits
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 2Gi
+
+  # Service configuration
+  service:
+    type: ClusterIP
+    port: 6820
+
+  # Ingress
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: slurm-api.local
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+
+# Slurm configuration
+config:
+  # Use ConfigMap for slurm.conf
+  existingConfigMap: ""
+
+  # Slurm configuration template
+  slurm:
+    schedulerType: "sched/backfill"
+    selectType: "select/cons_tres"
+    mpiDefault: "pmix"
+    proctrackType: "proctrack/cgroup"
+    taskPlugin: "task/cgroup,task/affinity"
+    # Priority configuration
+    priorityType: "priority/multifactor"
+    priorityWeightFairshare: 10000
+    priorityWeightAge: 1000
+    priorityWeightJobSize: 1000
+    # Logging
+    slurmctldDebug: "info"
+    slurmdDebug: "info"
+
+  # gres.conf
+  gres:
+    autoDetect: "nvml"
+
+# Authentication
+auth:
+  # Munge secret name
+  mungeSecret: ""
+  mungeSecretKey: "munge.key"
+
+  # JWT secret name
+  jwtSecret: ""
+  jwtSecretKey: "jwt.key"
+
+# Service configuration
+service:
+  slurmctld:
+    type: ClusterIP
+    port: 6817
+    annotations: {}
+  slurmdbd:
+    type: ClusterIP
+    port: 6819
+    annotations: {}
+
+# Service account
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+# RBAC
+rbac:
+  create: true
+
+# Pod annotations
+podAnnotations: {}
+
+# Pod labels
+podLabels: {}
+
+# Node selector
+nodeSelector: {}
+
+# Tolerations
+tolerations: []
+
+# Affinity
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: slurmctld
+          topologyKey: kubernetes.io/hostname
+
+# Pod security context
+podSecurityContext:
+  fsGroup: 1001
+
+# Container security context
+securityContext:
+  runAsUser: 0
+  runAsGroup: 0
+
+# Image pull secrets
+imagePullSecrets: []
+
+# Priority class
+priorityClassName: ""
+
+# Pod disruption budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1

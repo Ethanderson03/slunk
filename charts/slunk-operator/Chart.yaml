@@ -1,0 +1,17 @@
+apiVersion: v2
+name: slunk-operator
+description: Kubernetes Operator for managing Slurm clusters and jobs
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - slurm
+  - hpc
+  - gpu
+  - operator
+  - kubernetes
+maintainers:
+  - name: Slunk Team
+home: https://github.com/slunk-io/slunk
+sources:
+  - https://github.com/slunk-io/slunk

@@ -1,0 +1,69 @@
+{{- if .Values.nccl.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "slunk-networking.fullname" . }}-nccl
+  labels:
+    {{- include "slunk-networking.labels" . | nindent 4 }}
+data:
+  nccl.conf: |
+    # NCCL Configuration for Slunk
+    # Optimized for H100/B200 with InfiniBand
+
+    # InfiniBand settings
+    export NCCL_IB_DISABLE={{ .Values.nccl.ibDisable }}
+    export NCCL_IB_HCA={{ .Values.nccl.ibHcaList }}
+
+    # GPUDirect RDMA
+    export NCCL_NET_GDR_LEVEL={{ .Values.nccl.netGdrLevel }}
+    export NCCL_NET_GDR_READ={{ .Values.nccl.netGdrRead }}
+
+    # P2P settings
+    export NCCL_P2P_DISABLE={{ .Values.nccl.p2pDisable }}
+    export NCCL_P2P_LEVEL={{ .Values.nccl.p2pLevel }}
+
+    # NVLink/NVSwitch
+    export NCCL_NVLS_ENABLE=1
+    export NCCL_CROSS_NIC=2
+
+    # Topology
+    export NCCL_TOPO_DETECT=1
+
+    # Algorithm
+    export NCCL_ALGO=Tree
+    export NCCL_PROTO=Simple
+
+    # Debugging
+    export NCCL_DEBUG=WARN
+
+    # IB tuning
+    export NCCL_IB_ADAPTIVE_ROUTING=1
+    export NCCL_IB_QPS_PER_CONNECTION=4
+    export NCCL_IB_TIMEOUT=22
+    export NCCL_IB_RETRY_CNT=7
+
+  setup-nccl.sh: |
+    #!/bin/bash
+    # Source NCCL configuration
+    source /etc/nccl/nccl.conf
+
+    # Detect IB devices if not specified
+    if [ -z "$NCCL_IB_HCA" ]; then
+      IB_DEVICES=$(ls /sys/class/infiniband/ 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+      if [ -n "$IB_DEVICES" ]; then
+        export NCCL_IB_HCA="$IB_DEVICES"
+      fi
+    fi
+
+    # Verify InfiniBand
+    if [ "$NCCL_IB_DISABLE" = "0" ]; then
+      for dev in $(echo $NCCL_IB_HCA | tr ',' ' '); do
+        if [ ! -d "/sys/class/infiniband/$dev" ]; then
+          echo "Warning: IB device $dev not found"
+        fi
+      done
+    fi
+
+    echo "NCCL configured:"
+    env | grep NCCL | sort
+{{- end }}
